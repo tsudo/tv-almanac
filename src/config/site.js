@@ -106,8 +106,8 @@ export const NEWS = [
 export const STOCKS = [
   { proName: 'FOREXCOM:SPXUSD', title: 'S&P 500' },
   { proName: 'FOREXCOM:DJI', title: 'Dow' },
-  { proName: 'NASDAQ:QQQ', title: 'Nasdaq 100 fund' },
-  { proName: 'NASDAQ:MSFT', title: 'Microsoft' },
+  { proName: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100' },
+  { proName: 'NYSE:KO', title: 'Coca-Cola' },
   { proName: 'NASDAQ:AAPL', title: 'Apple' },
   { proName: 'NASDAQ:WMT', title: 'Walmart' },
   { proName: 'NYSE:XOM', title: 'Exxon Mobil' },
