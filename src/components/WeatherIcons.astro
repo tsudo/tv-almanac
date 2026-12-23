@@ -1,0 +1,24 @@
+---
+// Weather symbols, drawn here and reused by id. Names match skyIcon() in lib/logic.js.
+const cloud = 'M7 17.500a4.250 4.250 0 0 1-.45-8.480 5.750 5.750 0 0 1 10.950 1.050A3.750 3.750 0 0 1 17.250 17.500Z';
+const rays = 'M12 2.500v2.250M12 19.250v2.250M2.500 12h2.250M19.250 12h2.250M5.300 5.300l1.600 1.600M17.100 17.100l1.600 1.600M5.300 18.700l1.600-1.600M17.100 6.900l1.600-1.600';
+const crescent = 'M19.500 14.500A8 8 0 1 1 9.500 4.500a6.500 6.500 0 0 0 10 10Z';
+---
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="wx-sun" viewBox="0 0 24 24"><circle class="sun" cx="12" cy="12" r="4.750"></circle><path class="ray" d={rays}></path></symbol>
+  <symbol id="wx-moon" viewBox="0 0 24 24"><path class="moonlight" d={crescent}></path></symbol>
+  <symbol id="wx-partly-day" viewBox="0 0 24 24">
+    <g transform="translate(6.500 -1.500) scale(.68)"><circle class="sun" cx="12" cy="12" r="5.500"></circle><path class="ray" d={rays}></path></g>
+    <path class="cloud" transform="translate(-1 2.500)" d={cloud}></path>
+  </symbol>
+  <symbol id="wx-partly-night" viewBox="0 0 24 24">
+    <path class="moonlight" transform="translate(8 0) scale(.68)" d={crescent}></path>
+    <path class="cloud" transform="translate(-1 2.500)" d={cloud}></path>
+  </symbol>
+  <symbol id="wx-cloud" viewBox="0 0 24 24"><path class="cloud" d={cloud}></path></symbol>
+  <symbol id="wx-rain" viewBox="0 0 24 24"><path class="cloud" transform="translate(0 -3)" d={cloud}></path><path class="drop" d="M8.500 17l-1.250 4M12.750 17l-1.250 4M17 17l-1.250 4"></path></symbol>
+  <symbol id="wx-storm" viewBox="0 0 24 24"><path class="cloud" transform="translate(0 -3)" d={cloud}></path><path class="sun" d="M13.250 13l-4 5h2.750l-1.250 4.500 4.750-6h-3l1.750-3.500Z"></path></symbol>
+  <symbol id="wx-snow" viewBox="0 0 24 24"><path class="cloud" transform="translate(0 -3)" d={cloud}></path><path class="flake" d="M8 17.500h.01M12 19h.01M16 17.500h.01M9.500 21.500h.01M14.500 21.500h.01"></path></symbol>
+  <symbol id="wx-fog" viewBox="0 0 24 24"><path class="cloud" transform="translate(0 -3)" d={cloud}></path><path class="mist" d="M5 17.500h14M7 21h10"></path></symbol>
+</svg>

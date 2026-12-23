@@ -1,0 +1,95 @@
+---
+import Info from '../components/Info.astro';
+import PageHead from '../components/PageHead.astro';
+import '../styles/tokens.css';
+import '../styles/page.css';
+import { version } from '../../package.json';
+import Place from '../components/Place.astro';
+import { HOME, SITE } from '../config/site.js';
+import { TIME_ZONE } from '../lib/place.js';
+import { BASE } from '../lib/storage.js';
+import { GROUPS } from '../lib/settings.js';
+
+const built = new Date(process.env.BUILT || Date.now()).toLocaleString('sv-SE', { timeZone: TIME_ZONE, dateStyle: 'short', timeStyle: 'short' }); // sv-SE writes 2026-12-22 23:55
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <PageHead title={`Settings | ${SITE.name}`} />
+  </head>
+  <body>
+    <main>
+      <a class="back" href={BASE}>Back to the dashboard</a>
+      <h1>Settings <small class="version">Version {version}, built {built}</small></h1>
+      <p id="status" role="status">Changes save on this device as you make them.</p>
+      {!HOME && <Place />}
+      {GROUPS.map((g) => (
+        <section class="panel">
+          <h2>{g.name}</h2>
+          {g.settings.map((s) => (
+            <div class="setting">
+              <div>
+                <h3 id={`${s.id}-name`}>{s.label}</h3>
+                {s.note && <p>{s.note}</p>}
+              </div>
+              <div class="choices" role="group" aria-labelledby={`${s.id}-name`}>
+                {s.choices.map(([value, label]) => <button type="button" data-setting={s.id} data-value={value} aria-pressed="false">{label}</button>)}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+      <p class="aside">Storm warnings are always on.</p>
+      <section class="panel share">
+        <h2>Use these settings on another screen</h2>
+        <p>Open this link there. It holds only the choices above.</p>
+        <a id="link" href={BASE}></a>
+        <button type="button" id="copy">Copy link</button>
+        <button type="button" id="reset">Reset to defaults</button>
+      </section>
+      <Info />
+    </main>
+    <script>
+      import { readSettings, writeSettings } from '../lib/settings.js';
+      import { BASE } from '../lib/storage.js';
+      import { startRemote } from '../scripts/remote.js';
+      import { applyLook, saved, settings } from '../scripts/settings.js';
+
+      const status = document.getElementById('status');
+      const link = document.getElementById('link');
+      const choices = [...document.querySelectorAll('[data-setting]')];
+
+      function draw() {
+        for (const b of choices) b.setAttribute('aria-pressed', String(settings[b.dataset.setting] === b.dataset.value));
+        applyLook(); // shows the choice right away
+        link.href = `${location.origin}${BASE}?${writeSettings(settings)}`;
+        link.textContent = link.href;
+      }
+
+      function change(values) {
+        Object.assign(settings, values);
+        status.textContent = saved.set('settings', writeSettings(settings))
+          ? 'Saved on this device.'
+          : 'This browser does not allow saving. Bookmark the link below instead.';
+        draw();
+      }
+
+      for (const b of choices) b.addEventListener('click', () => change({ [b.dataset.setting]: b.dataset.value }));
+      document.getElementById('reset').addEventListener('click', () => change(readSettings('')));
+      document.getElementById('copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(link.href);
+          status.textContent = 'Link copied.';
+        } catch (err) {
+          console.warn('copy failed', err.name);
+          status.textContent = 'This browser does not allow copying. The link is above the About section.';
+        }
+        status.scrollIntoView({ block: 'nearest' });
+      });
+      draw();
+      startRemote();
+      document.documentElement.dataset.started = 'yes'; // for public/start.js
+    </script>
+  </body>
+</html>

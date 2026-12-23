@@ -1,0 +1,25 @@
+{
+  "name": "tv-almanac",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "news": "node scripts/get-news.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "astro": "^7.5.2",
+    "maplibre-gl": "^6.22.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "domutils": "^4.1.0",
+      "css-what": "^8.1.0"
+    }
+  }
+}

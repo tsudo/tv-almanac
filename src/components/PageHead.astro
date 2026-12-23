@@ -1,0 +1,25 @@
+---
+// Title and icons shared by every page: browser tab, bookmarks and home screen shortcuts.
+import { BACKGROUNDS } from '../config/colors.js';
+import { SERVER, SITE, STATIONS } from '../config/site.js';
+import { colorCss, policy } from '../lib/look.js';
+import { BASE } from '../lib/storage.js';
+
+const { title } = Astro.props;
+---
+
+<meta charset="utf-8" />
+{!SERVER && <meta http-equiv="Content-Security-Policy" content={policy({ stations: STATIONS, server: false })} />}
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+{!SITE.searchable && <meta name="robots" content="noindex" />}
+<meta name="description" content={SITE.description} />
+<meta name="application-name" content={SITE.name} />
+<meta name="apple-mobile-web-app-title" content={SITE.shortName} />
+<meta name="theme-color" content={BACKGROUNDS[0].panel} />
+<title>{title}</title>
+<style is:inline set:html={colorCss()}></style>
+<link rel="icon" href={`${BASE}favicon.ico`} sizes="32x32" />
+<link rel="icon" href={`${BASE}icon.svg`} type="image/svg+xml" />
+<link rel="apple-touch-icon" href={`${BASE}apple-touch-icon.png`} />
+<link rel="manifest" href={`${BASE}site.webmanifest`} />
+<script is:inline src={`${BASE}start.js`} defer></script>

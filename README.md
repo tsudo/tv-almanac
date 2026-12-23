@@ -1,0 +1,67 @@
+# TV Almanac
+
+A web page for a TV you leave on: live weather radar, the forecast, storm warnings, tonight's sky, Earth and space pictures, headlines and a clock you can read from the couch. It is free to run, needs no account or API key, and works with a TV remote.
+
+**Try it:** <https://tsudo.github.io/tv-almanac/>. Enter a ZIP code. It works for the lower 48 states.
+
+## Two ways to use it
+
+- **Use the page above.** Open it in your TV's browser, enter your ZIP code and pick your settings. Nothing to install. The ZIP code stays on your TV.
+- **Make your own copy.** Do this to change the name, colors, radio stations, news sources, stocks or teams. The steps are below and take a GitHub account and a browser.
+
+## Make your own copy
+
+1. On this page, press **Use this template**, then **Create a new repository**. Choose **Public**: free GitHub accounts can publish only public repositories. Name it, for example, `my-tv`.
+2. In your new repository, open **Settings**, then **Pages**. Under **Source**, choose **GitHub Actions**.
+3. Open the **Actions** tab, choose **Publish**, then **Run workflow**. The first run that started by itself failed because Pages was still off. That is expected.
+4. When the run turns green, your page is at `https://YOUR-NAME.github.io/my-tv/`.
+
+To change something, open the file on GitHub, press the pencil, edit and commit. The page updates itself a few minutes later. If you make a mistake, the run turns red, says which entry to fix, and leaves the old page up.
+
+## What to change, and where
+
+Each file explains itself: a comment above every block says what it does, what values work and how to add one.
+
+| To change | Edit |
+| --- | --- |
+| Name, ZIP code, news, stocks, teams, radio, live video, world clock, night hours | `src/config/site.js` |
+| Colors and color schemes | `src/config/colors.js` |
+| Daily pictures | `src/config/pictures.js`, and the files in `public/pictures` |
+| Word of the day | `src/config/words.js` |
+| Icon | `public/icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `favicon.ico` |
+| How often headlines update | `.github/workflows/publish.yml` |
+
+Three common changes:
+
+- **Your town for everyone who opens it.** In `site.js`, set `HOME_ZIP = '80202'`. Your repository is public, so your ZIP code will be too. Leave it empty to be asked on each screen instead.
+- **A radio station.** In `site.js`, copy a line in `STATIONS` and change it. The address must be the stream itself.
+- **A color scheme.** In `colors.js`, copy a line in `BACKGROUNDS` and change the colors. It appears in Settings by itself. The tests check that the text stays readable.
+
+## Set it up with an AI assistant
+
+Paste the prompt in [SETUP-PROMPT.md](SETUP-PROMPT.md) into an assistant that can edit GitHub repositories, such as Claude Code. It asks what you want, edits the two config files and walks you through publishing. [AGENTS.md](AGENTS.md) tells the assistant how the code is laid out.
+
+## Run it on your computer
+
+This is optional. It needs [Node.js](https://nodejs.org/) 24 and [pnpm](https://pnpm.io/installation) 10.
+
+```sh
+pnpm install
+pnpm news
+pnpm dev
+```
+
+Run `pnpm test` before you commit.
+
+## Limits
+
+- **Do not rely on it for warnings.** It can be late or wrong. Use phone alerts and a weather radio.
+- Weather covers the lower 48 states.
+- Headlines are up to an hour old. GitHub sometimes runs the hourly job late.
+- GitHub turns off the hourly job after 60 days without a change to the repository, and emails you first. Press **Enable workflow** in the Actions tab, or commit anything.
+- Weather, sky and space data come straight from the agencies to your screen, so they see your TV's internet address and roughly which area you ask about. There are no analytics.
+- Radio, video, headlines and the stock ticker belong to their owners. Keep your copy personal and noncommercial, or check their terms first.
+
+## License
+
+The code is under the [MIT License](LICENSE). Pictures, star data and feeds have their own terms: see [NOTICE.md](NOTICE.md) and the credits at the bottom of the Settings page.

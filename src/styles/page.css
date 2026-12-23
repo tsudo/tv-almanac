@@ -1,0 +1,44 @@
+/* The Settings page. */
+:root { font-size: max(16px, 1.25vw); }
+body { margin: 0; padding: 2.5rem 3rem; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.45; }
+main { max-width: 52rem; margin: 0 auto; }
+h1 { margin: var(--s6) 0 var(--s3); font-size: var(--title); line-height: 1.1; }
+p { margin: 0 0 var(--s4); font-size: var(--body); }
+a { color: var(--accent); }
+body::before { content: ''; position: fixed; inset: 0; z-index: 10; background: #000; opacity: var(--dark, 0); pointer-events: none; }
+.back, button { display: inline-block; padding: var(--s3) var(--s5); border: 0.12rem solid var(--line); border-radius: 0.4rem; background: none; color: var(--accent); font: inherit; font-size: var(--body); text-decoration: none; cursor: pointer; }
+:focus-visible { outline: 0.22rem solid var(--accent); outline-offset: 0.12rem; }
+
+/* Each group of settings, and About, is a panel. Credits sit on the plain page in smaller type. */
+.panel { margin-top: var(--s6); padding: var(--s5) var(--s6) var(--s3); border: 1px solid var(--line); border-radius: 0.6rem; background: var(--panel); }
+.panel h2, .credits h2, #audio-log h2 { margin: 0 0 var(--s3); font-size: var(--large); line-height: 1.2; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s6); padding: var(--s4) 0; border-top: 1px solid var(--line); }
+.setting h3 { margin: 0; font-size: var(--body); font-weight: 400; }
+.setting p { margin: 0.1rem 0 0; font-size: var(--small); color: var(--muted); }
+.choices { display: flex; flex: none; gap: var(--s3); }
+.choices button { color: var(--muted); }
+.choices [aria-pressed='true'] { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.choices :focus-visible { outline-color: var(--text); }
+#place-form { display: flex; align-items: center; gap: var(--s4); margin-bottom: var(--s4); font-size: var(--body); }
+#zip { width: 5em; padding: var(--s3) var(--s4); border: 0.12rem solid var(--line); border-radius: 0.4rem; background: var(--bg); color: var(--text); font: inherit; }
+#place p:last-child { color: var(--muted); font-size: var(--small); }
+#place-status:empty { display: none; }
+.aside { margin: var(--s4) 0 0; color: var(--muted); }
+.share { padding-bottom: var(--s5); }
+.share button + button { margin-left: var(--s3); }
+#link { display: block; margin-bottom: var(--s4); font-size: var(--body); overflow-wrap: anywhere; }
+#about { margin-top: 2.6rem; }
+.caution { padding-left: var(--s4); border-left: 0.25rem solid var(--accent); }
+.version { margin-left: var(--s4); font-size: var(--body); font-weight: 400; color: var(--muted); }
+.credits, #audio-log { margin-top: 2.6rem; }
+dl { margin: 0; font-size: var(--small); }
+dl div { display: grid; grid-template-columns: 16rem 1fr; gap: var(--s6); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; }
+
+@media (max-width: 760px) {
+  body { padding: var(--s6); }
+  dl div { grid-template-columns: 1fr; gap: 0.1rem; }
+  .setting { display: block; }
+  .choices { margin-top: var(--s3); flex-wrap: wrap; }
+}

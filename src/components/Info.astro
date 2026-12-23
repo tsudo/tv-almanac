@@ -1,0 +1,58 @@
+---
+// What this page is, and where its data comes from. Shown at the bottom of Settings.
+
+import { NEWS, SITE, SPORTS, STATIONS, STOCKS } from '../config/site.js';
+
+const names = (list) => list.map((s) => [s.name ?? s.label, s.home]);
+const CREDITS = [
+  ['Forecast, conditions and alerts', [['National Weather Service', 'https://www.weather.gov/']]],
+  ['Radar', [['NWS radar from the Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
+  ['Storm outlooks, watches and discussions', [['NOAA Storm Prediction Center', 'https://www.spc.noaa.gov/'], ['Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
+  ['Satellite and rainfall', [['NOAA GOES and MRMS from the Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
+  ['Temperature map', [['National Digital Forecast Database', 'https://digital.weather.gov/']]],
+  ['Map', [['OpenFreeMap', 'https://openfreemap.org/'], ['OpenMapTiles', 'https://www.openmaptiles.org/'], ['OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'], ['MapLibre', 'https://maplibre.org/']]],
+  ['Headlines', names(NEWS.filter((s) => !s.science))],
+  ['Science and space headlines', names(NEWS.filter((s) => s.science))],
+  ['Today in history', [['Wikipedia', 'https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries'], ['shortened, under CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/']]],
+  ['Team schedules', SPORTS.length ? [['ESPN', 'https://www.espn.com/']] : []],
+  ['Normals and records', [['NOAA Regional Climate Centers', 'https://www.rcc-acis.org/']]],
+  ['Stocks', STOCKS.length ? [['TradingView', 'https://www.tradingview.com/']] : []],
+  ['Zen mode live video', [['Monterey Bay Aquarium', 'https://www.montereybayaquarium.org/animals/live-cams'], ['Sen', 'https://www.sen.com/'], ['YouTube', 'https://www.youtube.com/']]],
+  ['Whole Earth, Sun and aurora forecast', [['NOAA GOES-19', 'https://www.star.nesdis.noaa.gov/goes/'], ['NASA/SDO and the AIA science team', 'https://sdo.gsfc.nasa.gov/'], ['NOAA Space Weather Prediction Center', 'https://www.swpc.noaa.gov/']]],
+  ['Space station and launches', [['CelesTrak', 'https://celestrak.org/'], ['Launch Library by The Space Devs', 'https://thespacedevs.com/']]],
+  ['Eclipses and meteor showers', [['NASA', 'https://eclipse.gsfc.nasa.gov/'], ['International Meteor Organization', 'https://www.imo.net/']]],
+  ['Star chart', [['d3-celestial, copyright 2015 Olaf Frohn', 'https://github.com/ofrohn/d3-celestial/blob/master/LICENSE']]],
+  ['Earthquakes and natural events', [['USGS', 'https://earthquake.usgs.gov/'], ['NASA EONET', 'https://eonet.gsfc.nasa.gov/']]],
+  ['Satellite photos and world map', [['NASA Worldview Snapshots and Blue Marble', 'https://wvs.earthdata.nasa.gov/']]],
+  ['Daily pictures', [['NASA Image and Video Library', 'https://images.nasa.gov/'], ['ESA/Hubble', 'https://esahubble.org/']]],
+  ['Radio', names(STATIONS)],
+].filter(([, who]) => who.length);
+---
+
+<section class="panel" id="about">
+  <h2>About</h2>
+  <p>{SITE.about}</p>
+  <p class="caution">It can be late or wrong. For severe weather, rely on phone alerts and weather radio.</p>
+</section>
+<section class="credits" id="credits">
+  <h2>Credits</h2>
+  <dl>
+    {CREDITS.map(([what, who]) => (
+      <div>
+        <dt>{what}</dt>
+        <dd>{who.map(([name, url], i) => <>{i > 0 && ', '}<a href={url} rel="noopener noreferrer">{name}</a></>)}</dd>
+      </div>
+    ))}
+  </dl>
+</section>
+<section id="audio-log" hidden>
+  <h2>Recent audio drops on this screen</h2>
+  <ul></ul>
+</section>
+<script>
+  import { make, saved } from '../scripts/util.js';
+  const drops = (saved.get('audio-log') ?? '').split('\n').filter(Boolean);
+  const log = document.getElementById('audio-log');
+  log.hidden = drops.length === 0;
+  log.querySelector('ul').replaceChildren(...drops.map((d) => make('li', '', d)));
+</script>

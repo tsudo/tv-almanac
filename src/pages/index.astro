@@ -1,0 +1,153 @@
+---
+import PageHead from '../components/PageHead.astro';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import '../styles/tokens.css';
+import '../styles/main.css';
+import Icon from '../components/Icon.astro';
+import WeatherIcons from '../components/WeatherIcons.astro';
+import { SITE, STATIONS, STOCKS } from '../config/site.js';
+import { BASE } from '../lib/storage.js';
+
+// TradingView's page is embedded directly, so none of its code runs on this site.
+const ticker = `https://www.tradingview-widget.com/embed-widget/ticker-tape/?locale=en#${encodeURIComponent(
+  JSON.stringify({ symbols: STOCKS, showSymbolLogo: true, isTransparent: true, displayMode: 'regular', colorTheme: 'dark', width: '100%', height: 46 }),
+)}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <PageHead title={SITE.name} />
+  </head>
+  <body>
+    <WeatherIcons />
+    <main>
+      <section class="stage">
+        <div id="map" role="img" aria-label="Weather radar on a dark map"></div>
+        <div id="zen" hidden></div>
+        <figure id="scene" hidden>
+          <div id="picture"></div>
+          <figcaption><b id="caption-title"></b> <span id="caption-text"></span> <small id="caption-credit"></small></figcaption>
+        </figure>
+        <div class="map-buttons">
+          <button type="button" id="next" data-hint="Next view" aria-label="Next view"><Icon name="next" /></button>
+          <button type="button" id="hold" aria-pressed="false" data-hint="Hold this view" aria-label="Hold this view"><Icon name="pause" /></button>
+          <button type="button" id="zen-button" aria-pressed="false" data-hint="Zen mode" aria-label="Zen mode"><Icon name="lotus" /></button>
+          <button type="button" id="zen-next" data-hint="Next scene" aria-label="Next scene"><Icon name="next" /></button>
+          <div class="menu" hidden={!STATIONS.length}>
+            <button type="button" id="audio-button" aria-expanded="false" aria-controls="audio-menu" data-hint="Audio" aria-label="Audio: Silent"><Icon name="mute" /></button>
+            <div class="menu-list" id="audio-menu" role="group" aria-label="Audio" hidden>
+              {[{ id: 'silent', label: 'Silent', icon: 'mute' }, ...STATIONS].map((s) => (
+                <button type="button" data-station={s.id} aria-pressed={String(s.id === 'silent')}><Icon name={s.icon} />{s.label}</button>
+              ))}
+            </div>
+          </div>
+          <a class="button options" href={`${BASE}settings/`} data-hint="Settings" aria-label="Settings"><Icon name="sliders" /></a>
+        </div>
+        <div id="layer" hidden>
+          <h2 id="layer-title">Radar</h2>
+          <p id="layer-note"></p>
+          <ul id="layer-key"></ul>
+        </div>
+      </section>
+
+      <div class="strip">
+        <p id="moment" hidden><b id="moment-title"></b><span id="moment-detail"></span></p>
+        <p class="map-status"><span id="radar-status">Radar loading</span><span id="zen-status"></span><span id="audio-status" role="status"></span><span id="awake-status"></span></p>
+      </div>
+
+      <aside>
+        <header>
+          <time id="clock"><span id="clock-time"></span><small id="clock-seconds"></small></time>
+          <p id="date"></p>
+        </header>
+
+        <section class="weather" aria-label="Weather">
+          <div class="now">
+            <span id="now-icon"></span>
+            <p id="temp"></p>
+            <div>
+              <p class="label">Now</p>
+              <p id="now-text">Weather loading</p>
+              <p><span id="range"></span> <span id="wind"></span></p>
+            </div>
+          </div>
+          <p id="advice"></p>
+          <ul id="daily"></ul>
+        </section>
+
+        <button type="button" id="storm-show" hidden></button>
+        <p id="alert-status" role="status">Checking alerts</p>
+
+        <section id="storm" hidden role="alert">
+          <h1 id="storm-event"></h1>
+          <p id="storm-until"></p>
+          <p id="storm-area"></p>
+          <p id="storm-action"></p>
+          <p id="storm-more"></p>
+          <button type="button" id="storm-dismiss">Dismiss</button>
+          <p class="storm-note">This page can be late or wrong. Rely on phone alerts and weather radio.</p>
+        </section>
+
+        <section id="place" hidden>
+          <h2 id="place-label"></h2>
+          <p id="place-lead"></p>
+          <p id="place-how"></p>
+          <dl id="place-facts"></dl>
+        </section>
+
+        <section id="news">
+          <h2 id="news-source">Headlines</h2>
+          <ol id="headlines"></ol>
+          <div id="sky" hidden>
+            <div>
+              <svg class="arc" viewBox="0 0 120 62" aria-hidden="true">
+                <path d="M10 56A50 50 0 0 1 110 56"></path>
+                <path class="horizon" d="M2 56H118"></path>
+                <circle id="sun-dot" r="5"></circle>
+              </svg>
+              <p class="ends"><span><span class="sr">Sunrise </span><b id="sunrise"></b></span><span><span class="sr">Sunset </span><b id="sunset"></b></span></p>
+              <p id="daylight"></p>
+            </div>
+            <div>
+              <svg class="moon" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10"></circle><path id="moon-shape"></path></svg>
+              <p id="moon-text"></p>
+              <p id="moon-lit"></p>
+            </div>
+          </div>
+          <div id="games" hidden>
+            <ul id="game-list"></ul>
+            <p id="last-game"></p>
+          </div>
+          <ol id="history" hidden></ol>
+          <div id="word" hidden>
+            <p id="word-name"></p>
+            <p id="word-kind"></p>
+            <div id="word-meanings"></div>
+          </div>
+          <div id="season" hidden>
+            <p id="season-day"></p>
+            <div class="track"><i id="season-bar"></i></div>
+            <p id="season-next"></p>
+            <dl>
+              <dt>Daylight</dt><dd id="day-change"></dd>
+              <dt>Normal high / low today</dt><dd id="normals"></dd>
+              <dt>Record high for the date</dt><dd id="record-high"></dd>
+              <dt>Record low for the date</dt><dd id="record-low"></dd>
+            </dl>
+          </div>
+          <div id="month" hidden><div id="calendar"></div></div>
+          <div id="year" hidden>
+            <p id="year-percent"></p>
+            <p id="year-days"></p>
+            <div id="year-months" aria-hidden="true"></div>
+          </div>
+        </section>
+      </aside>
+
+      <iframe id="ticker" hidden tabindex="-1" data-src={ticker} title="Stock prices from TradingView" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+    </main>
+    <div id="night"><time id="night-clock"></time><p id="night-note"></p></div>
+    <script src="../scripts/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,351 @@
+/* Sizes follow the screen width, so a 960px and a 1920px TV viewport look the same from the couch. */
+:root {
+  font-size: 1.25vw;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.3; overflow: hidden; }
+a { color: inherit; }
+
+main { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 26rem; height: 100vh; }
+
+.stage { position: relative; min-height: 0; }
+#map { position: absolute; inset: 0; background: var(--bg); }
+
+/* Zen with live video. The video keeps its own shape, so the buttons and status sit in the empty bands, not on the player. */
+#zen { position: absolute; inset: 0; display: grid; align-items: center; background: #000; }
+#zen iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; color-scheme: light; }
+.zen-mode #map { visibility: hidden; }
+.zen-mode #layer, .zen-mode #next, .zen-mode #hold, .zen-mode #radar-status, body:not(.zen-scene) #zen-next,
+.zen-mode #news, .zen-mode #place, .zen-mode #ticker, .zen-mode #awake-status, .zen-mode .options { display: none; }
+/* Both kinds of Zen leave the clock, weather and music. An active alert, or a failed check for one, still shows. */
+.zen-mode aside, .zen-mode .strip { background: #000; border-color: #000; }
+.zen-mode aside { justify-content: center; gap: var(--s6); }
+.zen-mode header { display: block; }
+.zen-mode #clock { font-size: 7.6rem; font-weight: 300; }
+.zen-mode #clock-seconds { margin-left: var(--s3); font-size: 2.8rem; font-weight: 300; }
+.zen-mode #date { margin-top: var(--s2); font-size: var(--large); }
+
+/* The cover: the sidebar grows over the whole page. The Zen and audio buttons and the audio status stay on top of it. */
+@keyframes cover { from { transform: translateY(-100%); } }
+.zen-cover aside { position: fixed; inset: 0; z-index: 3; align-items: center; gap: 1.6rem; border: 0; text-align: center; animation: cover 0.7s ease-out; }
+/* The burn-in shift moves <main>, and inside a moved grid a fixed element is placed in its own grid cell. This frees both from theirs. */
+.zen-cover aside, .zen-cover .strip { grid-area: auto; }
+.zen-cover { background: #000; }
+.zen-cover .map-buttons { z-index: 4; }
+.zen-cover .strip { position: fixed; inset: auto auto 0 0; z-index: 4; background: none; border: 0; }
+.zen-cover #clock { display: block; font-size: 15rem; font-weight: 200; }
+.zen-cover #clock-seconds { margin-left: var(--s5); font-size: 4.5rem; font-weight: 200; }
+.zen-cover #date { margin-top: var(--s4); font-size: var(--title); }
+.zen-cover .weather { width: 44rem; }
+.zen-cover .weather .now { justify-content: center; gap: var(--s6); padding-top: var(--s6); text-align: left; font-size: var(--large); }
+.zen-cover .weather .now svg { width: 5rem; height: 5rem; }
+.zen-cover .weather .label { font-size: var(--large); }
+.zen-cover #temp { font-size: 4.6rem; font-weight: 300; }
+.zen-cover #now-text { font-size: 1.6rem; }
+.zen-cover #advice { margin-top: var(--s4); font-size: var(--large); }
+.zen-cover #daily { padding-top: var(--s5); margin-top: var(--s5); }
+.zen-cover #daily li { font-size: var(--body); }
+.zen-cover #storm-show { width: auto; padding: var(--s3) var(--s6); font-size: var(--large); }
+.zen-cover #alert-status { font-size: var(--large); }
+/* Softer text for a dark room. Small text stays a little brighter than the clock, and alerts keep their full color. */
+.zen-mode header, .zen-mode .weather { --text: #a3acb1; --muted: #8a949a; color: var(--text); }
+.zen-mode #clock, .zen-mode #temp { color: #848d92; }
+.zen-mode .weather svg { opacity: 0.6; }
+.zen-mode #daily { display: flex; }
+.zen-mode #alert-status:not(.active):not(.bad) { display: none; }
+
+.map-status {
+  display: flex; gap: var(--s5); min-width: 0; color: var(--muted); font-size: var(--small); white-space: nowrap; overflow: hidden;
+}
+.map-status span:empty { display: none; }
+
+/* What is about to happen, in place of the status text. Faults stay. */
+#moment { display: flex; align-items: baseline; gap: var(--s4); min-width: 0; font-size: var(--body); line-height: 1.1; white-space: nowrap; animation: arrive 0.6s ease-out; }
+#moment-title { flex: none; font-size: var(--large); font-weight: 600; color: var(--accent); }
+#moment-detail { overflow: hidden; text-overflow: ellipsis; }
+.moment .map-status span:not(.bad) { display: none; }
+.moment .map-status { flex: none; margin-left: auto; padding-left: var(--s4); }
+
+.strip { grid-area: 2 / 1; display: flex; align-items: center; min-height: 2.1rem; padding: var(--s2) var(--s5) var(--s2) var(--s4); background: var(--panel); border-top: 1px solid var(--line); }
+
+/* Earth, space and station pictures. */
+#scene { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; background: #000; animation: fade 0.8s; }
+#picture { position: relative; min-height: 0; overflow: hidden; }
+#picture > * { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s; }
+#picture > .shown { opacity: 1; }
+#picture img { display: block; width: 100%; height: 100%; }
+.fill img { object-fit: cover; }
+.whole img { object-fit: contain; }
+.fill svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--accent); stroke-width: 4; stroke-linejoin: round; }
+/* The satellite image has a label along the bottom and a logo in the corner. The circle leaves both out. */
+#picture > .disk { inset: 0.8rem 0; left: 50%; right: auto; height: calc(100% - 1.6rem); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; overflow: hidden; }
+.disk img { transform: scale(1.03) translateY(0.4%); }
+figcaption { padding: var(--s3) var(--s4) var(--s3); font-size: var(--body); min-height: 4.6rem; }
+figcaption b { display: block; font-size: var(--large); }
+figcaption small { font-size: var(--small); color: var(--muted); }
+.world { position: relative; aspect-ratio: 2; }
+#picture > .world { inset: 0 0 auto; top: 50%; transform: translateY(-50%); }
+.world img, .world svg { display: block; width: 100%; height: 100%; }
+.world svg { position: absolute; inset: 0; }
+.night-side { fill: rgb(0 0 0 / 0.55); }
+.world .ahead, .world .past { fill: none; stroke: var(--accent); stroke-width: 1.1; }
+.world .past { stroke-dasharray: 1.5 2.5; opacity: 0.7; }
+.world .station { fill: #fff; stroke: #000; stroke-width: 0.6; }
+.world .halo { fill: var(--accent); opacity: 0.45; }
+.world .home { fill: none; stroke: #fff; stroke-width: 1; }
+.world .quake { fill: rgb(255 180 84 / 0.55); stroke: var(--accent); stroke-width: 0.5; }
+.world .storm { fill: rgb(90 170 255 / 0.6); stroke: #cfe6ff; stroke-width: 0.6; }
+.world .fire, .world .volcano { fill: #ff5a4d; stroke: #000; stroke-width: 0.4; }
+.world .ice { fill: #fff; stroke: #000; stroke-width: 0.4; }
+
+/* World clock: the day and night map, with one block for each city below it. */
+.cities { display: flex; flex-direction: column; justify-content: center; gap: var(--s5); padding-top: 4.4rem; }
+.cities .world { flex: none; width: min(100%, calc((100vh - 21rem) * 2)); margin: 0 auto; }
+.world .city { fill: var(--accent); stroke: #000; stroke-width: 0.6; }
+.cities ul { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0 var(--s4); list-style: none; text-align: center; }
+.cities li > * { display: block; }
+.cities b { font-size: var(--body); font-weight: 600; color: var(--accent); }
+.cities time { font-size: 2.6rem; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cities time small { margin-left: var(--s1); font-size: var(--body); font-weight: 400; }
+.cities li span { font-size: var(--body); color: var(--muted); }
+
+/* Sky charts: day length, moons, countdowns and stars. The top band is kept clear for the buttons. */
+.sky-chart { display: grid; place-items: center; padding: 4.4rem var(--s4) 0; }
+.sky-chart > * { width: 100%; height: 100%; min-height: 0; }
+.sky-chart text { fill: var(--text); font-family: inherit; }
+.daylight-chart .dark { fill: #05070d; }
+.daylight-chart .astronomical { fill: #0e1c3a; }
+.daylight-chart .nautical { fill: #1d3a6b; }
+.daylight-chart .civil { fill: #3f6ea8; }
+.daylight-chart .day { fill: #d9a23f; }
+.daylight-chart .rule { stroke: rgb(0 0 0 / 0.35); stroke-width: 1; }
+.daylight-chart .today { stroke: #fff; stroke-width: 3; }
+.daylight-chart .scale { font-size: 23px; fill: var(--muted); }
+.daylight-chart .mark { font-size: 25px; font-weight: 600; paint-order: stroke; stroke: #05070d; stroke-width: 6; stroke-linejoin: round; }
+/* The next 24 hours. The line and the bars have separate scales, so each has its own space. */
+.hour-chart .night { fill: #0a0f1c; }
+.hour-chart .daytime { fill: #18243a; }
+.hour-chart .rule { stroke: rgb(255 255 255 / 0.1); stroke-width: 1; }
+.hour-chart .base { stroke: rgb(255 255 255 / 0.3); stroke-width: 1; }
+.hour-chart .freezing { stroke: #9ec9ff; stroke-width: 2; stroke-dasharray: 8 8; }
+.hour-chart .temp-line { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.hour-chart .dot { fill: var(--accent); stroke: #0a0f1c; stroke-width: 3; }
+.hour-chart .rain-bar { fill: #4a94e8; }
+.hour-chart .scale { font-size: 23px; fill: var(--muted); }
+.hour-chart .value { font-size: 30px; font-weight: 600; paint-order: stroke; stroke: #0a0f1c; stroke-width: 6; stroke-linejoin: round; }
+.moon-month { display: grid; grid-template: auto / repeat(7, 1fr); grid-auto-rows: minmax(0, 1fr); gap: var(--s1); max-width: 46rem; text-align: center; }
+.moon-month b { font-size: var(--body); font-weight: 400; color: var(--muted); }
+.moon-month div { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; border: 0.12rem solid transparent; border-radius: 0.4rem; }
+.moon-month .today { border-color: var(--accent); }
+.moon-month span { position: absolute; top: 0.1rem; left: 0.4rem; font-size: var(--small); color: var(--muted); }
+.moon-month svg { width: 3rem; height: 3rem; }
+.moon-month small { height: 1.2rem; font-size: var(--small); line-height: 1.2; color: var(--accent); }
+.moon-disk circle { fill: var(--line); }
+.moon-disk path { fill: #ece6d6; }
+.coming { display: flex; flex-direction: column; justify-content: center; padding: 0 var(--s5); list-style: none; }
+.coming li { display: grid; grid-template-columns: 10.5rem 1fr; align-items: center; gap: var(--s5); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.coming li:first-child { border-top: 0; }
+.coming strong { font-size: var(--title); font-weight: 500; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.coming b { display: block; font-size: var(--large); font-weight: 600; line-height: 1.2; }
+.coming span { font-size: var(--body); line-height: 1.25; color: var(--muted); }
+.sky-chart.star-frame { padding: var(--s3) 0 0 6rem; }
+.star-chart .ground { fill: #060a16; stroke: var(--line); stroke-width: 0.8; }
+.star-chart .figure { fill: none; stroke: #3d5273; stroke-width: 0.5; }
+.star-chart .star { fill: #fff; }
+.star-chart circle.planet { fill: var(--accent); }
+.star-chart text { font-size: 6.6px; paint-order: stroke; stroke: #060a16; stroke-width: 1.6; stroke-linejoin: round; }
+.star-chart text.planet { fill: var(--accent); font-weight: 600; }
+.star-chart .figure-name { fill: #8fa6c9; font-size: 6.5px; }
+.star-chart .compass { fill: var(--muted); font-size: 7px; }
+
+#place { flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--line); padding-top: var(--s4); }
+#place-label { font-size: var(--body); font-weight: 600; color: var(--accent); }
+#place-lead { margin-top: var(--s1); font-size: var(--title); font-weight: 600; line-height: 1.12; }
+#place-how { margin-top: var(--s3); font-size: var(--body); }
+#place-facts { margin-top: var(--s4); border-top: 1px solid var(--line); }
+#place-facts div { display: grid; grid-template-columns: 7.4rem 1fr; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); font-size: var(--body); line-height: 1.25; }
+#place-facts dt { color: var(--muted); }
+
+.away #map { visibility: hidden; }
+.away #layer, .away #radar-status,
+.carded #daily, .carded #news { display: none; }
+
+/* Each part of the sidebar eases in when it takes its turn. */
+@keyframes fade { from { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(0.7rem); } }
+#place, #daily, #news, #headlines, #sky, #games, #season, #month, #year, #history, #word { animation: arrive 0.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+button, .button {
+  display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0;
+  color: var(--muted); background: var(--bg); border: 0.12rem solid var(--line); border-radius: 0.4rem; cursor: pointer;
+}
+button svg, .button svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:hover, .button:hover { color: var(--text); }
+:focus-visible { outline: 0.3rem solid var(--text); outline-offset: 0.12rem; border-radius: 0.4rem; }
+
+.map-buttons { position: absolute; top: 0.8rem; left: 0.8rem; display: flex; gap: var(--s3); }
+
+/* Name, time and color key of the weather map on screen. */
+#layer { position: absolute; top: 0.8rem; right: 0.8rem; max-width: 24rem; padding: var(--s3) var(--s4); background: var(--veil); }
+#layer-title { font-size: var(--large); font-weight: 600; line-height: 1.2; }
+#layer-note { font-size: var(--body); }
+#layer-note:empty, #layer-key:empty { display: none; }
+#layer-key { display: flex; flex-wrap: wrap; gap: 0.1rem var(--s4); margin-top: var(--s1); padding: 0; list-style: none; font-size: var(--small); color: var(--muted); }
+#layer-key i { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: var(--s2); vertical-align: -0.08rem; }
+
+aside { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5) var(--s3); background: var(--panel); border-left: 1px solid var(--line); }
+
+header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+#clock { font-size: 3.2rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+#clock-seconds { margin-left: var(--s2); font-size: var(--large); font-weight: 400; color: var(--muted); }
+#clock-seconds:empty { display: none; }
+#date { font-size: var(--large); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.weather svg { display: block; width: 1.8rem; height: 1.8rem; margin: 0 auto; }
+.weather .now { display: flex; align-items: center; gap: var(--s4); }
+.weather .now svg { width: 3.3rem; height: 3.3rem; }
+#temp { font-size: 2.9rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+#now-text { font-size: var(--body); font-weight: 600; line-height: 1.2; }
+.weather .now > div { min-width: 0; }
+.weather .now { padding-top: var(--s2); border-top: 1px solid var(--line); }
+#advice { margin-top: var(--s2); font-size: var(--body); line-height: 1.25; }
+#advice:empty { display: none; }
+#wind { margin-left: var(--s3); }
+#daily { display: flex; padding: var(--s3) 0 0; margin-top: var(--s2); list-style: none; border-top: 1px solid var(--line); }
+#daily li { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s3); line-height: 1.25; white-space: nowrap; }
+#daily svg { width: 2.4rem; height: 2.4rem; margin: 0; }
+#daily .rain { margin-left: var(--s2); font-size: var(--small); font-weight: 600; }
+#daily .temp { font-size: var(--body); font-weight: 600; }
+#daily .low { margin-left: var(--s2); font-size: var(--body); color: var(--muted); }
+.weather .label { font-size: var(--small); color: var(--muted); }
+
+.sprite { position: absolute; width: 0; height: 0; }
+.sun { fill: var(--accent); }
+.ray { stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; }
+.moonlight { fill: #e8e4d4; }
+.cloud { fill: #b4bfc5; }
+.drop { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; }
+.flake { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+.mist { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
+
+#sky { flex: 1; display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: var(--s6); text-align: center; }
+#sky p { color: var(--muted); }
+#sky .arc { width: 100%; overflow: visible; }
+.arc path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.arc .horizon { stroke: var(--line); }
+.arc circle { fill: var(--accent); }
+#sky .ends { display: flex; justify-content: space-between; font-size: var(--large); }
+#sky b, #sky #moon-text { font-weight: 600; color: var(--text); }
+#sky .moon { width: 6rem; }
+.moon circle { fill: #333d44; }
+.moon path { fill: #e8e4d4; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#alert-status { padding: 0.15rem var(--s4); border-left: 0.25rem solid var(--line); color: var(--muted); }
+#alert-status.active { border-color: var(--accent); color: var(--text); }
+.bad, #alert-status.bad { color: var(--bad); border-color: var(--bad); }
+
+#news { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: var(--s3); }
+#news h2 { font-size: var(--small); font-weight: 600; color: var(--accent); }
+/* Headlines that do not fit wrap into a second column, which is clipped, so none is cut in half. */
+#headlines { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; padding: 0; list-style: none; }
+#headlines li { width: 100%; padding: var(--s2) 0; }
+#headlines a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--body); text-decoration: none; }
+#headlines a:hover, #headlines a:focus-visible { color: var(--accent); }
+#headlines a:focus-visible { outline-offset: -0.3rem; padding-left: var(--s3); }
+
+/* Cards that take turns with the headlines. */
+#games, #season, #month, #year, #word { flex: 1; min-height: 0; overflow: hidden; padding-top: var(--s1); }
+#game-list { padding: 0; list-style: none; }
+#game-list li { display: grid; grid-template-columns: 7.2rem 1fr; padding: 0.08rem 0; line-height: 1.2; }
+#game-list .when { grid-row: span 2; color: var(--accent); font-variant-numeric: tabular-nums; }
+#game-list b { font-size: var(--body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#game-list .sport, #last-game { font-size: var(--small); color: var(--muted); }
+#last-game { padding-top: 0.15rem; }
+
+/* As with headlines, an event that does not fit wraps into a clipped second column. cards.js then removes it. */
+#history { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; padding: 0; list-style: none; }
+#history li { width: 100%; padding: var(--s2) 0; line-height: 1.25; }
+#history b { display: block; font-size: var(--body); font-weight: 600; font-variant-numeric: tabular-nums; }
+#history span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--body); }
+#word-name { font-size: 2.4rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+#word-kind { font-size: var(--body); color: var(--muted); }
+#word-meanings p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; margin-top: var(--s3); font-size: var(--body); }
+
+#word-meanings .example { color: var(--muted); }
+
+#season-day { font-size: var(--large); font-weight: 600; }
+#season-next { color: var(--muted); }
+.track { height: 0.6rem; margin: var(--s2) 0; border-radius: 0.3rem; background: var(--line); overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--accent); }
+#season dl { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s5); margin-top: var(--s3); }
+#season dt { color: var(--muted); }
+#season dd { font-weight: 600; text-align: right; }
+
+#calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.1rem 0; text-align: center; font-size: var(--body); font-variant-numeric: tabular-nums; }
+#calendar span { justify-self: center; width: 1.7rem; height: 1.7rem; line-height: 1.7rem; }
+#calendar .weekday { height: 1.5rem; line-height: 1.5rem; font-size: var(--small); color: var(--accent); }
+#calendar .past { color: #87939a; }
+#calendar .today { border-radius: 50%; background: var(--accent); color: var(--panel); font-weight: 700; }
+
+#year-percent { font-size: 3.6rem; font-weight: 600; line-height: 1; }
+#year-days { margin-top: var(--s2); font-size: var(--body); color: var(--muted); }
+#year-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s2); margin-top: var(--s4); text-align: center; font-size: var(--small); color: var(--muted); }
+#year-months .bar { display: flex; flex-direction: column; justify-content: flex-end; height: 3.2rem; margin-bottom: var(--s1); border-radius: 0.3rem; background: var(--line); overflow: hidden; }
+#year-months i { display: block; background: var(--accent); }
+
+/* A button whose choices open below it. */
+.menu { position: relative; }
+#audio-button.on { color: var(--accent); border-color: var(--accent); }
+.menu-list { position: absolute; z-index: 1; top: 3.4rem; left: 0; display: grid; gap: var(--s2); padding: var(--s3); background: var(--panel); border: 1px solid var(--line); border-radius: 0.4rem; animation: arrive 0.2s ease-out; }
+.menu-list > * { display: flex; align-items: center; justify-content: flex-start; gap: var(--s4); width: 9rem; padding: 0 var(--s4); font: inherit; font-size: var(--body); text-decoration: none; }
+
+/* color-scheme: light lets the strip stay transparent. A dark page paints a light frame white otherwise. */
+#ticker { grid-area: 3 / 1 / 4 / 3; width: 100%; height: 47px; color-scheme: light; border: 0; border-top: 1px solid var(--line); background: var(--panel); }
+
+/* Night dimming covers everything, the stock strip included. */
+/* The brightness setting. It sits under the overnight dimming, so the two add up. */
+body:not(.storm-mode)::before { content: ''; position: fixed; inset: 0; z-index: 10; background: #000; opacity: var(--dark, 0); pointer-events: none; }
+body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-index: 10; background: rgb(0 0 0 / 0.5); pointer-events: none; }
+
+/* Overnight clock: dim and warm, and it moves every few minutes so it cannot burn in. */
+#night { display: none; position: fixed; inset: 0; z-index: 20; background: #000; color: #6b563a; cursor: none; }
+.asleep:not(.storm-mode) #night { display: block; }
+.asleep:not(.storm-mode) main { visibility: hidden; }
+#night-clock { display: block; font-size: 11rem; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+#night-note { max-width: 34rem; font-size: var(--large); color: #8a5a2a; }
+
+/* The map credit is white by default. */
+.maplibregl-map .maplibregl-ctrl-attrib { background: var(--veil); color: var(--muted); }
+.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--muted); }
+
+/* Storm mode: the warning replaces the forecasts and headlines. */
+#storm { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5) var(--s5); background: var(--storm); color: #fff; }
+#storm h1 { flex: none; font-size: var(--title); line-height: 1.1; }
+#storm-until { flex: none; font-size: var(--title); line-height: 1.1; font-weight: 600; }
+#storm-area { font-size: var(--body); flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Three lines of instructions always fit, even when the county list is long. */
+#storm-action { font-size: var(--body); flex: 0 1 auto; min-height: 4.7rem; overflow: hidden; column-count: 1; column-fill: auto; } /* columns, so a line that does not fit is dropped whole */
+#storm-action:empty { min-height: 0; }
+#storm-dismiss { flex: none; margin-top: auto; width: 100%; font: inherit; font-size: var(--body); font-weight: 600; color: #fff; background: rgb(0 0 0 / 0.25); border-color: #fff; }
+.storm-note { flex: none; font-size: var(--small); }
+/* A dismissed warning stays in view as one line. Pressing it brings the full warning back. */
+#storm-show { display: block; width: 100%; height: auto; padding: var(--s2) var(--s4); font: inherit; font-size: var(--body); font-weight: 600; line-height: 1.25; text-align: left; color: #fff; background: var(--storm); border-color: var(--storm); }
+.storm-mode #advice, .storm-mode #daily, .storm-mode #news { display: none; }
+
+@media (max-width: 760px) {
+  :root { font-size: 16px; }
+  body { overflow: auto; }
+  main { display: block; height: auto; }
+  .stage { height: 60vh; }
+  .strip { flex-wrap: wrap; }
+  aside { border-left: 0; }
+  #headlines { flex-flow: column; }
+}
+

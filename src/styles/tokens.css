@@ -1,0 +1,20 @@
+/* The sizes and spacing the page and Settings share. Colors are in config/colors.js. Rules for using them: specs/design-reference.md. */
+:root {
+  --font: system-ui, sans-serif;
+
+  /* Text. Clocks, temperatures and Zen have their own larger sizes. */
+  --small: 1rem;
+  --body: 1.15rem;
+  --large: 1.4rem;
+  --title: 2rem;
+
+  /* Space */
+  --s1: 0.2rem;
+  --s2: 0.4rem;
+  --s3: 0.5rem;
+  --s4: 0.8rem;
+  --s5: 1.2rem;
+  --s6: 1.5rem;
+
+  color-scheme: dark;
+}

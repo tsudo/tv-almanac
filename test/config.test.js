@@ -1,0 +1,111 @@
+// Checks on src/config. A failure names the entry to fix.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BACKGROUNDS, COLORS } from '../src/config/colors.js';
+import * as site from '../src/config/site.js';
+import { findPlace } from '../src/lib/findplace.js';
+import { colorCss, policy } from '../src/lib/look.js';
+import { readPlace } from '../src/lib/place.js';
+
+const light = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const NEEDED = 4.5; // the usual minimum for text
+
+test('text is readable on every background in colors.js', () => {
+  for (const b of BACKGROUNDS) {
+    const c = { ...COLORS, ...b };
+    for (const text of ['text', 'muted', 'accent', 'bad']) {
+      for (const under of ['bg', 'panel']) {
+        const got = contrast(c[text], c[under]);
+        assert.ok(got >= NEEDED, `${b.id}: ${text} on ${under} is ${got.toFixed(1)}, needs ${NEEDED}`);
+      }
+    }
+    assert.match(b.id, /^[a-z0-9-]+$/, `${b.id}: use lowercase letters and numbers`);
+    assert.ok(colorCss().includes(`--panel:${b.panel}`), b.id);
+  }
+});
+
+test('ids are used once, and addresses are https', () => {
+  for (const name of ['NEWS', 'SPORTS', 'STATIONS', 'SCENES']) {
+    const ids = site[name].map((x) => x.id);
+    assert.equal(new Set(ids).size, ids.length, `${name} has the same id twice`);
+  }
+  for (const x of [...site.NEWS, ...site.STATIONS]) for (const key of ['url', 'home']) assert.match(x[key] ?? '', /^https:\/\/\S+$/, `${x.id}: ${key} must start with https://`);
+  for (const s of site.STATIONS) assert.doesNotMatch(new URL(s.url).pathname, /\.(pls|m3u8?)$/, `${s.id}: use the stream itself, not a playlist file`);
+  for (const s of site.SCENES) assert.ok(Boolean(s.video) !== Boolean(s.channel), `${s.id}: set video or channel, not both`);
+});
+
+test('every station icon is drawn in Icon.astro', () => {
+  const icons = readFileSync(new URL('../src/components/Icon.astro', import.meta.url), 'utf8');
+  for (const s of site.STATIONS) assert.match(icons, new RegExp(`\\b${s.icon}\\b`), `${s.id}: no icon named ${s.icon}`);
+});
+
+test('hours and places make sense', () => {
+  for (const e of site.EDITIONS) assert.ok(e.from >= 0 && e.from < e.to && e.to <= 24, `EDITIONS ${e.from} to ${e.to}`);
+  for (const zone of [...site.CITIES.map((c) => c.zone), site.HOME?.zone].filter(Boolean)) assert.doesNotThrow(() => new Intl.DateTimeFormat('en-US', { timeZone: zone }), zone);
+  assert.ok(site.HOME === null || readPlace(JSON.stringify(site.HOME)), 'HOME is missing something. Its comment lists what it needs');
+  assert.match(site.HOME_ZIP, /^(\d{5})?$/, 'HOME_ZIP is five digits, or empty');
+});
+
+test('a new station is allowed to play without another edit', () => {
+  const text = policy({ stations: [{ url: 'https://radio.test:8000/live' }], server: false });
+  assert.match(text, /media-src https:\/\/radio\.test:8000;/);
+  assert.match(text, /connect-src [^;]*data\.rcc-acis\.org/);
+  assert.match(policy({ stations: [], server: true }), /media-src 'none';/);
+  assert.doesNotMatch(policy({ stations: [], server: true }), /rcc-acis/);
+});
+
+/* ---------- ZIP codes ---------- */
+
+const POINT = { properties: {
+  county: 'https://api.weather.gov/zones/county/COC031', forecastZone: 'https://api.weather.gov/zones/forecast/COZ040', timeZone: 'America/Denver',
+  forecast: 'https://api.weather.gov/gridpoints/BOU/63,62/forecast', observationStations: 'https://api.weather.gov/gridpoints/BOU/63,62/stations',
+  relativeLocation: { properties: { city: 'Denver', state: 'CO' } },
+} };
+const reading = (value, sky = 'Clear') => ({ features: [sky, 'Clear', sky].map((textDescription) => ({ properties: { temperature: { value }, textDescription } })) });
+const web = (more = {}) => async (url) => {
+  const replies = {
+    '/zips/80.json': { 80202: [39.75, -105] },
+    'https://api.weather.gov/points/39.75,-105': POINT,
+    [POINT.properties.observationStations]: { features: ['AP123', 'KQQQ', 'KBJC', 'KBKF', 'KDEN'].map((stationIdentifier) => ({ properties: { stationIdentifier } })) },
+    ...more,
+  };
+  if (url in replies) return replies[url];
+  if (url.includes('/KQQQ/')) return reading(null);
+  if (url.includes('/KBJC/')) return reading(4, ''); // leaves the sky out of most reports
+  if (url.includes('/observations')) return reading(4);
+  if (url.includes('rcc-acis') && url.includes('KDEN')) return { data: [['2026-12-23', '43']] };
+  if (url.includes('rcc-acis')) return { data: [['2026-12-23', 'M']] };
+  throw new Error(`HTTP 404 ${url}`);
+};
+
+test('a ZIP code becomes a place that can be saved, with the nearest stations that have data', async () => {
+  const place = await findPlace('80202', web());
+  assert.deepEqual([place.name, place.area, place.zone, place.station, place.climate, place.alertZones], ['Denver', 'Colorado', 'America/Denver', 'KBKF', 'KDEN', ['COC031', 'COZ040']]);
+  assert.deepEqual(readPlace(JSON.stringify(place)), place);
+});
+
+test('a bad ZIP code, a missing one and a failed lookup each say what to do', async () => {
+  console.warn = () => {};
+  await assert.rejects(findPlace('802', web()), /five digits/);
+  await assert.rejects(findPlace('80299', web()), /Try one next to it/);
+  await assert.rejects(findPlace('10001', web()), /Could not load/);
+  await assert.rejects(findPlace('80202', web({ 'https://api.weather.gov/points/39.75,-105': {} })), /did not answer/);
+});
+
+test('a damaged saved place is ignored, and a new HOME_ZIP replaces the old one', async () => {
+  const place = { ...await findPlace('80202', web()), home: true };
+  assert.equal(readPlace('{'), null);
+  assert.equal(readPlace('{"name":"x"}'), null);
+  assert.equal(readPlace(null), null);
+  assert.ok(readPlace(JSON.stringify(place), '80202'));
+  assert.equal(readPlace(JSON.stringify(place), '10001'), null);
+  assert.ok(readPlace(JSON.stringify({ ...place, home: undefined }), '10001')); // the visitor's own choice stays
+});

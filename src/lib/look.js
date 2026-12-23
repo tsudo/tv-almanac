@@ -1,0 +1,33 @@
+// Turns config/colors.js into CSS, and lists the web addresses the page may use. Both run when the site is built.
+import { BACKGROUNDS, COLORS } from '../config/colors.js';
+
+const variables = (colors) => Object.entries(colors).filter(([name]) => !['id', 'label'].includes(name)).map(([name, value]) => `--${name}:${value}`).join(';');
+
+/** The color variables for the default background, then one rule for each choice. */
+export const colorCss = () => [
+  `:root{${variables({ ...COLORS, ...BACKGROUNDS[0] })}}`,
+  ...BACKGROUNDS.slice(1).map((b) => `:root[data-background='${b.id}']{${variables(b)}}`),
+].join('');
+
+const hosts = (list) => [...new Set(list.map((s) => new URL(s.url).origin))].join(' ');
+
+/**
+ * The browser blocks every address that is not listed here. Audio hosts come from STATIONS, so a new station needs no other edit.
+ * `server` is true when the page has its own server for headlines, scores and records.
+ */
+export function policy({ stations, server }) {
+  const direct = server ? '' : ' https://data.rcc-acis.org https://celestrak.org https://site.api.espn.com';
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    "worker-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "manifest-src 'self'",
+    "img-src 'self' data: blob: https://mesonet.agron.iastate.edu https://tiles.openfreemap.org https://cdn.star.nesdis.noaa.gov https://sdo.gsfc.nasa.gov https://wvs.earthdata.nasa.gov",
+    `connect-src 'self' https://en.wikipedia.org https://cdn.star.nesdis.noaa.gov https://services.swpc.noaa.gov https://ll.thespacedevs.com https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://api.weather.gov https://www.spc.noaa.gov https://mapservices.weather.noaa.gov https://mesonet.agron.iastate.edu https://tiles.openfreemap.org${direct}`,
+    `media-src ${hosts(stations) || "'none'"}`,
+    'frame-src https://www.youtube-nocookie.com https://www.tradingview-widget.com https://widgets.tradingview-widget.com',
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}

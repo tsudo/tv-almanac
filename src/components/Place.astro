@@ -1,0 +1,38 @@
+---
+// Asks for a ZIP code. Shown in Settings when config/site.js has no HOME.
+---
+
+<section class="panel" id="place">
+  <h2>Place</h2>
+  <p id="place-now">Enter a ZIP code to get your forecast, radar and alerts.</p>
+  <form id="place-form">
+    <label for="zip">ZIP code</label>
+    <input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" size="6" />
+    <button type="submit">Use this place</button>
+  </form>
+  <p id="place-status" role="status"></p>
+  <p>The ZIP code stays on this device. The National Weather Service is asked about the middle of its area. Lower 48 states only.</p>
+</section>
+<script>
+  import { findPlace } from '../lib/findplace.js';
+  import { HAS_PLACE, PLACE } from '../lib/place.js';
+  import { BASE, saved } from '../lib/storage.js';
+  import { getJson } from '../scripts/util.js';
+
+  const say = (text) => { document.getElementById('place-status').textContent = text; };
+  const zip = document.getElementById('zip') as HTMLInputElement;
+  if (HAS_PLACE) document.getElementById('place-now').textContent = `Showing ${PLACE.name}, ${PLACE.area}${PLACE.zip ? ` (${PLACE.zip})` : ''}.`;
+  else zip.focus();
+
+  document.getElementById('place-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    say('Looking up the forecast office and nearest weather station.');
+    try {
+      const place = await findPlace(zip.value.trim(), getJson, BASE);
+      if (saved.set('place', JSON.stringify(place))) location.href = BASE;
+      else say('This browser does not allow saving, so it cannot keep a place. Set HOME_ZIP in src/config/site.js instead.');
+    } catch (err) {
+      say(err.message);
+    }
+  });
+</script>
