@@ -30,5 +30,6 @@ A static page for a TV, built with Astro and plain JavaScript, published to GitH
 
 - **Fixed place:** set `HOME_ZIP`. For a hand-made place, such as several counties of alerts, fill in `HOME` with the fields its comment lists.
 - **New card:** add an element with the card's id to the `#news` section of `src/pages/index.astro`, a draw function to `CARDS` in `src/scripts/cards.js`, and a switch in `src/lib/settings.js`.
-- **New picture or chart:** add an entry to `slides()` in `src/scripts/places.js`.
+- **New picture or chart:** add an entry to `slides()` in `src/scripts/places.js`. An entry with `src` is a photo, one with `element` is a chart, and the two kinds take turns. `weathercharts.js` has two examples.
+- **Main frame or sidebar:** the main frame is for a shape, a range or a picture. The sidebar is for what matters at every look-up, and for words and short facts. Show each fact in one place.
 - **Try it:** `pnpm install`, `pnpm news`, `pnpm dev`. The offline copy works only in a build: `pnpm build`, then `pnpm preview`.
