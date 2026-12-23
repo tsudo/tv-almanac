@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hoursAhead, momentsAt } from '../src/lib/moments.js';
-import { editionAt, remember, takeTurns } from '../src/lib/turns.js';
+import { alternate, editionAt, remember, takeTurns } from '../src/lib/turns.js';
 
 const MIN = 60_000;
 const at = Date.parse('2026-12-23T17:00:00-06:00');
@@ -84,4 +84,19 @@ test('editions cover their own hours only', () => {
   assert.ok(editionAt(EDITIONS, 20).slides.includes('stars'));
   assert.equal(editionAt(EDITIONS, 13), null);
   assert.equal(editionAt(EDITIONS, 2), null);
+});
+
+test('charts and photos alternate, and one kind alone still shows', () => {
+  const slides = [{ id: 'hours' }, { id: 'week' }, { id: 'moons' }, { id: 'disk', src: 'x' }, { id: 'sun', src: 'x' }];
+  const walk = (list, n) => {
+    let past = [];
+    return Array.from({ length: n }, () => {
+      const [id] = alternate(list, ['week'], past);
+      past = remember(past, id);
+      return id;
+    });
+  };
+  assert.deepEqual(walk(slides, 6), ['week', 'disk', 'hours', 'sun', 'week', 'disk']);
+  assert.deepEqual(walk(slides.slice(0, 3), 4), ['week', 'hours', 'week', 'moons']);
+  assert.equal(alternate(slides, [], ['hours', 'gone']).length, 5);
 });

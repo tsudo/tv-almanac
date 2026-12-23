@@ -45,20 +45,22 @@ export const HOME_ZIP = '';
 /* ---------- Times ---------- */
 
 /**
- * Seconds each kind of view stays in the main frame, in this order: radar, another weather map, then pictures and charts.
- * inARow is how many pictures and charts show before radar comes back. Raise it for less radar.
+ * Seconds each kind of view stays in the main frame, in this order: radar, another weather map, then charts and photos, which alternate.
+ * inARow is how many charts and photos show before radar comes back. Raise it for less radar.
  */
 export const TURNS = { radar: 40, map: 20, picture: 45, inARow: 2 };
 
 /**
  * Parts of the day that favor some slides and cards: those get every other turn. Hours are 0 to 24, local time.
  * Hours not listed favor nothing.
- *   slides  hours, world, disk, station, cities, stars, sun, daylight, region, moons, coming
+ *   slides  charts: hours, week, record, world, station, cities, stars, daylight, moons, coming
+ *           photos: disk, sun, region
  *   cards   sky, games, history, season, word, month, year
  */
 export const EDITIONS = [
-  { from: 5, to: 10, slides: ['hours', 'disk', 'world', 'cities'], cards: ['history', 'word', 'month'] },
-  { from: 17, to: 24, slides: ['stars', 'coming', 'moons', 'station'], cards: ['games'] },
+  { from: 5, to: 10, slides: ['hours', 'week', 'cities', 'disk'], cards: ['history', 'word', 'month'] },
+  { from: 10, to: 17, slides: ['hours', 'week', 'record'], cards: [] },
+  { from: 17, to: 24, slides: ['stars', 'coming', 'week', 'station'], cards: ['games'] },
 ];
 
 /** Hours when the page is dimmed. A storm warning always shows at full brightness. */

@@ -18,6 +18,8 @@ const EVENTS_SHOWN = 4; // fewer when they do not fit
 
 const SKY_SLIDES = isOn('sky') && settings.frame !== 'fixed'; // they already show the sun and moon
 
+const CHARTS = isOn('hours') && settings.frame !== 'fixed'; // one of them has the normals and records
+
 let games = null; // last good reply
 let climate = null;
 let history = null; // { date, events }
@@ -44,6 +46,9 @@ function drawSky(now) {
   return 'Sun and moon';
 }
 
+/** Normals and records for today, or null. They belong to one date, so yesterday's are never shown as today's. */
+export const climateToday = (now) => (climate?.date === dateParts(now).map((n) => String(n).padStart(2, '0')).join('-') ? climate : null);
+
 function drawSeason(now) {
   const season = seasonAt(now);
   const today = dateParts(now);
@@ -57,8 +62,8 @@ function drawSeason(now) {
   const amount = Math.abs(change) >= 60 ? `${Math.floor(Math.abs(change) / 60)} min ${Math.abs(change) % 60} s` : `${Math.abs(change)} s`;
   $('day-change').textContent = change ? `${amount} ${change > 0 ? 'longer' : 'shorter'} than yesterday` : 'Same as yesterday';
 
-  // Normals belong to one date, so yesterday's reply is never shown as today's.
-  const fresh = climate?.date === today.map((n) => String(n).padStart(2, '0')).join('-') ? climate : null;
+  for (const el of document.querySelectorAll('#season .climate')) el.hidden = CHARTS;
+  const fresh = climateToday(now);
   $('normals').textContent = fresh ? `${fresh.high}° / ${fresh.low}°` : 'Unavailable';
   $('record-high').textContent = fresh ? `${fresh.recordHigh.temp}° in ${fresh.recordHigh.year}` : 'Unavailable';
   $('record-low').textContent = fresh ? `${fresh.recordLow.temp}° in ${fresh.recordLow.year}` : 'Unavailable';
@@ -194,7 +199,7 @@ export function startCards() {
       return false;
     }
   });
-  if (isOn('cards')) every(CLIMATE_MS, async () => {
+  if (isOn('cards') || CHARTS) every(CLIMATE_MS, async () => {
     try {
       climate = await api('climate');
       return true;

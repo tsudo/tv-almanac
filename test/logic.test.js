@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boundsOf, currentConditions, dailyForecast, dismissal, forecastPeriods, lasting, skyIcon, sortAlerts, undismissed } from '../src/lib/logic.js';
+import { boundsOf, currentConditions, dailyForecast, dismissal, forecastPeriods, hourSteps, lasting, skyIcon, sortAlerts, undismissed } from '../src/lib/logic.js';
 
 const NOW = Date.parse('2026-04-01T20:00:00Z');
 const alert = (event, extra = {}) => ({
@@ -91,7 +91,7 @@ test('forecast drops finished periods, and days pair with the night after them',
     period('2026-04-03T11:00:00Z', '2026-04-03T23:00:00Z', true, 66, 'Sunny', 0),
   ] } }, NOW);
   assert.deepEqual(periods.map((p) => [p.temp, p.icon, p.rain]), [[50, 'moon', 0], [72, 'partly-day', 10], [48, 'storm', 80], [66, 'sun', 0]]);
-  assert.deepEqual(dailyForecast(periods), [{ start: Date.parse('2026-04-02T11:00:00Z'), icon: 'partly-day', text: 'Mostly Sunny', high: 72, low: 48, rain: 80 }]);
+  assert.deepEqual(dailyForecast(periods), [{ start: Date.parse('2026-04-02T11:00:00Z'), icon: 'storm', text: 'Mostly Sunny', high: 72, low: 48, rain: 80 }]);
   assert.throws(() => forecastPeriods({}, NOW), TypeError);
 });
 
@@ -101,4 +101,13 @@ test('weather wording maps to a symbol, worst weather first', () => {
     ['Patchy Fog then Sunny', true, 'fog'], ['Partly Cloudy', false, 'partly-night'], ['Mostly Cloudy', true, 'cloud'],
     ['Mostly Clear', false, 'partly-night'], ['Clear', false, 'moon'], ['Sunny', true, 'sun'],
   ]) assert.equal(skyIcon(text, day), want, text);
+});
+
+test('a wet night gives the day its picture, and hours go in steps with the highest chance of rain', () => {
+  const half = (day, rain, icon) => ({ start: 0, day, rain, icon, text: '', temp: 50 });
+  assert.equal(dailyForecast([half(true, 10, 'sun'), half(false, 87, 'storm')])[0].icon, 'storm');
+  assert.equal(dailyForecast([half(true, 10, 'sun'), half(false, 40, 'rain')])[0].icon, 'sun');
+  const hours = [0, 5, 60, 10, 0, 20, 0, 0].map((rain, start) => ({ start, rain }));
+  assert.deepEqual(hourSteps(hours), [{ start: 1, rain: 60 }, { start: 4, rain: 20 }, { start: 7, rain: 0 }]);
+  assert.deepEqual(hourSteps([]), []);
 });

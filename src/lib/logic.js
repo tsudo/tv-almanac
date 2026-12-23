@@ -120,11 +120,18 @@ export function forecastPeriods(body, now) {
     }));
 }
 
+const WET = 50; // percent. From here the picture is of the wetter half, so a sun never sits beside a high chance of rain
+
 /** Pair each day with the night after it: high, low, and the wetter of the two rain chances. */
 export function dailyForecast(periods) {
   return periods.flatMap((p, i) => {
     const night = periods[i + 1];
     if (!p.day || !night) return [];
-    return [{ start: p.start, icon: p.icon, text: p.text, high: p.temp, low: night.temp, rain: Math.max(p.rain, night.rain) }];
+    return [{ start: p.start, icon: night.rain > p.rain && night.rain >= WET ? night.icon : p.icon, text: p.text, high: p.temp, low: night.temp, rain: Math.max(p.rain, night.rain) }];
   });
 }
+
+/** The next hours in steps, from hourly periods. Each step has the highest chance of rain until the next one. */
+export const hourSteps = (periods, { first = 1, every = 3, count = 3 } = {}) => Array.from({ length: count }, (_, i) => periods.slice(first + i * every, first + (i + 1) * every))
+  .filter((part) => part.length)
+  .map((part) => ({ ...part[0], rain: Math.max(...part.map((p) => p.rain)) }));

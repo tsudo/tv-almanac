@@ -151,6 +151,17 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 .coming strong { font-size: var(--title); font-weight: 500; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
 .coming b { display: block; font-size: var(--large); font-weight: 600; line-height: 1.2; }
 .coming span { font-size: var(--body); line-height: 1.25; color: var(--muted); }
+/* The week ahead, and today against the record. */
+.week-chart .day { font-size: 32px; font-weight: 600; }
+.week-chart .chance { font-size: 27px; font-weight: 600; fill: #7db4f0; }
+.week-chart .span, .record-chart .today { fill: var(--accent); }
+.week-chart .freezing { stroke: #9ec9ff; stroke-width: 2; stroke-dasharray: 8 8; opacity: 0.6; }
+.week-chart .value, .record-chart .value { font-size: 32px; font-weight: 600; paint-order: stroke; stroke: #000; stroke-width: 6; stroke-linejoin: round; }
+.week-chart .value.low, .record-chart .value.low { font-weight: 400; }
+.record-chart .name { font-size: 30px; }
+.record-chart .rule { stroke: rgb(255 255 255 / 0.15); stroke-width: 1; }
+.record-chart .record { fill: #46515a; }
+.record-chart .normal { fill: #4a94e8; }
 .sky-chart.star-frame { padding: var(--s3) 0 0 6rem; }
 .star-chart .ground { fill: #060a16; stroke: var(--line); stroke-width: 0.8; }
 .star-chart .figure { fill: none; stroke: #3d5273; stroke-width: 0.5; }
@@ -176,7 +187,7 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 /* Each part of the sidebar eases in when it takes its turn. */
 @keyframes fade { from { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(0.7rem); } }
-#place, #daily, #news, #headlines, #sky, #games, #season, #month, #year, #history, #word { animation: arrive 0.6s ease-out; }
+#place, #daily, #daily li, #news, #headlines, #sky, #games, #season, #month, #year, #history, #word { animation: arrive 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
 button, .button {

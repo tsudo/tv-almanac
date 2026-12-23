@@ -8,16 +8,18 @@ import { CENTER, PLACE, TIME_ZONE } from '../lib/place.js';
 import { auroraKp, auroraText, describePass, milesBetween, peakKp, photoDate, outlineOn, photoUrl, pictureFor, planetsText, position, readEvents, readLaunches, readQuakes, skyAt, solarStorm, whereOn } from '../lib/places.js';
 import { planetsAt } from '../lib/planets.js';
 import { moonPhase, sunTimes } from '../lib/sky.js';
-import { remember, takeTurns } from '../lib/turns.js';
+import { alternate, remember } from '../lib/turns.js';
 import { difference } from '../lib/zones.js';
 import { BASE } from '../lib/storage.js';
 import { api } from './api.js';
-import { hourlyForecast } from './hourly.js';
+import { climateToday } from './cards.js';
+import { hourlyForecast, weekForecast } from './hourly.js';
 import { hoursSlide } from './hourchart.js';
 import { favored, isOn } from './settings.js';
 import { skySlides, skyTime } from './skycharts.js';
 import { caption, clear, load, put } from './slides.js';
 import { $, clock, dateParts, fullWeekday, getJson, hourOf, make, monthDay, saved, timeIn } from './util.js';
+import { recordSlide, weekSlide } from './weathercharts.js';
 import { line, makeWorld, spot } from './world.js';
 
 const MINUTE = 60_000;
@@ -72,6 +74,7 @@ const feeds = {
   }),
   launches: feed('launches', 30 * MINUTE, 6 * HOUR, async () => readLaunches(await getJson(LAUNCHES), Date.now())),
   hourly: feed('hourly forecast', HOUR, 6 * HOUR, async () => (await hourlyForecast(HOUR)).body),
+  week: feed('seven-day forecast', HOUR, 6 * HOUR, async () => (await weekForecast(HOUR)).body),
   kp: feed('aurora forecast', HOUR, 6 * HOUR, () => getJson('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json')),
   disk: feed('whole Earth time', 10 * MINUTE, HOUR, async () => {
     const res = await fetch(FULL_DISK, { method: 'HEAD', cache: 'no-store' });
@@ -321,6 +324,8 @@ function slides() {
   const sky = (id) => isOn('sky') && skySlides[id](now);
   return [
     isOn('hours') && hoursSlide(feeds.hourly.get(), now),
+    isOn('hours') && weekSlide(feeds.week.get(), now),
+    isOn('hours') && recordSlide(feeds.week.get(), climateToday(now), now),
     onEarth && { id: 'world', title: 'What is happening', text: key.filter(Boolean).join(' ') || `Live reports are ${feeds.quakes.missing()}.`, credit: 'USGS and NASA EONET', element: earthMap.el, card: earthCard },
     onEarth && { id: 'disk', title: disk ? `Earth at ${clock(disk)}` : 'Earth from space', text: 'The whole planet from 22,236 miles up. City lights show on the night side.', credit: 'NOAA GOES-19', kind: 'disk', src: `${FULL_DISK}?t=${Math.floor((disk ?? now) / (10 * MINUTE))}`, card: skyCard },
     isOn('station') && stationSlide(),
@@ -347,7 +352,7 @@ export function loadSkyFacts() {
 
 /* ---------- Showing one ---------- */
 
-const USES = isOn('earth') || isOn('space') ? ['quakes', 'events', 'disk', 'orbit', 'hourly', 'kp', 'launches'] : [(isOn('station') || isOn('sky')) && 'orbit', (isOn('sky') || isOn('hours')) && 'hourly'].filter(Boolean);
+const USES = [...(isOn('earth') || isOn('space') ? ['quakes', 'events', 'disk', 'orbit', 'hourly', 'kp', 'launches'] : [(isOn('station') || isOn('sky')) && 'orbit', (isOn('sky') || isOn('hours')) && 'hourly']), isOn('hours') && 'week'].filter(Boolean);
 
 let drawn = 0;
 let cardTimer = null;
@@ -374,7 +379,7 @@ export const hasPictures = () => isOn('earth') || isOn('space') || isOn('cities'
 /** Loads the picture whose turn it is, skipping any that fail. Resolves to null when none loads. */
 export async function loadPicture() {
   const all = slides();
-  for (const id of takeTurns(all.map((s) => s.id), favored(hourOf(Date.now())).slides, past)) {
+  for (const id of alternate(all, favored(hourOf(Date.now())).slides, past)) {
     const slide = all.find((s) => s.id === id);
     past = remember(past, id); // even if it fails, so a broken one waits like the rest
     const el = await load(slide);

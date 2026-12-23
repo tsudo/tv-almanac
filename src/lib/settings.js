@@ -16,9 +16,9 @@ export const GROUPS = [
     name: 'Main frame',
     settings: [
       { id: 'frame', label: 'What it shows', note: 'The full rotation adds other weather maps and everything turned on below.', choices: [['all', 'Full rotation'], ['fixed', 'Radar only']] },
-      { id: 'editions', label: 'Time of day', note: 'Mornings favor the forecast and today in history. Evenings favor tonight’s sky and games.', choices: [['on', 'Follow the day'], ['off', 'Same all day']] },
+      { id: 'editions', label: 'Time of day', note: 'Daytime favors the forecast, and evenings tonight’s sky and games.', choices: [['on', 'Follow the day'], ['off', 'Same all day']] },
       { id: 'moments', label: 'Moments', note: `A line below the map shortly before a space station pass, ${SPORTS.length ? `a ${TEAM} game, ` : ''}a rocket launch, sunset or a freeze.`, choices: ON_OFF },
-      { id: 'hours', label: 'Hourly forecast chart', choices: ON_OFF },
+      { id: 'hours', label: 'Forecast charts', note: 'The next 24 hours, the week ahead, and today against the record.', choices: ON_OFF },
       { id: 'earth', label: 'Earth pictures', choices: ON_OFF },
       { id: 'space', label: 'Space pictures', choices: ON_OFF },
       { id: 'station', label: 'Space station', choices: ON_OFF },
@@ -42,6 +42,7 @@ export const GROUPS = [
     name: 'Sidebar and ticker',
     settings: [
       { id: 'advice', label: 'Weather advice', note: 'One line on what to wear or carry.', choices: ON_OFF },
+      { id: 'row', label: 'Forecast row', note: 'Below the current weather.', choices: [['both', 'Days, then hours'], ['days', 'Days only']] },
       { id: 'headlines', label: 'News headlines', choices: ON_OFF },
       { id: 'science', label: 'Science and space headlines', choices: ON_OFF },
       { id: 'cards', label: 'Season and calendar cards', note: 'Adds a sun and moon card when the sky charts are not showing.', choices: ON_OFF },

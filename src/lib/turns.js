@@ -16,5 +16,21 @@ export function takeTurns(ids, favored, past) {
   return favored.includes(past[past.length - 1]) ? [...others, ...liked] : [...liked, ...others];
 }
 
+/**
+ * The same order, but charts and photos alternate, starting with a chart. The kind that is due goes first, and the other
+ * kind follows in case none of those can load.
+ * @param {{ id: string, src?: string }[]} slides a photo has an address, a chart is drawn here
+ */
+export function alternate(slides, favored, past) {
+  const isPhoto = (s) => Boolean(s.src);
+  const last = [...past].reverse().map((id) => slides.find((s) => s.id === id)).find(Boolean);
+  const order = (photo) => {
+    const ids = slides.filter((s) => isPhoto(s) === photo).map((s) => s.id);
+    return takeTurns(ids, favored, past.filter((id) => ids.includes(id)));
+  };
+  const photoDue = Boolean(last) && !isPhoto(last);
+  return [...order(photoDue), ...order(!photoDue)];
+}
+
 /** Adds an id at the end and forgets where it was before, so the list stays as short as the number of ids. */
 export const remember = (past, id) => [...past.filter((p) => p !== id), id];

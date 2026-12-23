@@ -1,18 +1,19 @@
 import { CENTER, PLACE } from '../lib/place.js';
 import { daysBetween } from '../lib/almanac.js';
 import { adviceFor } from '../lib/advice.js';
-import { currentConditions, dailyForecast, dismissal, forecastPeriods, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
+import { currentConditions, dailyForecast, dismissal, forecastPeriods, hourSteps, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
 import { sunTimes } from '../lib/sky.js';
-import { hourlyForecast } from './hourly.js';
+import { hourlyForecast, weekForecast } from './hourly.js';
 import { showStorm } from './map.js';
 import { rotationStorm } from './rotation.js';
-import { isOn } from './settings.js';
+import { isOn, settings } from './settings.js';
 import { zenStorm } from './zen.js';
 import { $, clock, dateParts, every, getJson, hourOf, make, saved, show, weekday } from './util.js';
 
 const ALERTS_MS = 60_000;
 const ALERTS_MAX_AGE_MS = 3 * 60_000;
 const WEATHER_MS = 15 * 60_000;
+const ROW_MS = 20_000; // days, then hours, below the advice line
 const HOURLY_MS = 10 * 60_000; // a copy this new is not loaded again
 const FORECAST_MAX_AGE_MS = 2 * 3600_000;
 
@@ -40,7 +41,30 @@ function dayCell(d) {
   return li;
 }
 
+function hourCell(h) {
+  const li = document.createElement('li');
+  const text = make('div', '', '');
+  text.append(make('span', 'label', clock(h.start)), document.createElement('br'), make('span', 'temp', `${h.temp}°`), make('span', 'rain', h.rain >= RAIN_WORTH_SHOWING ? `${h.rain}%` : ''));
+  li.append(symbol(h.icon), text);
+  return li;
+}
+
+let rowHours = false; // which half of the row is showing
+let hourly = { body: null, at: 0 };
 let forecast = { body: null, at: 0 }; // last good reply, shown for up to two hours if later loads fail
+
+/** Days or hours, whichever has its turn. Days show when there is no hourly forecast. */
+function drawRow(days, now) {
+  const hours = rowHours && hourly.body && now - hourly.at < FORECAST_MAX_AGE_MS ? hourSteps(forecastPeriods(hourly.body, now)) : [];
+  $('daily').replaceChildren(...(hours.length ? hours.map(hourCell) : days.length ? days.map(dayCell) : [make('li', 'bad', 'Forecast unavailable')]));
+}
+
+function turnRow() {
+  const covered = ['zen-mode', 'asleep', 'storm-mode', 'carded'].some((c) => document.body.classList.contains(c));
+  if (document.hidden || covered) return;
+  rowHours = !rowHours;
+  drawForecast();
+}
 
 function drawForecast() {
   const now = Date.now();
@@ -48,7 +72,7 @@ function drawForecast() {
   const ahead = dailyForecast(periods).map((d) => ({ ...d, away: daysBetween(dateParts(now), dateParts(d.start)) }));
 
   const days = ahead.filter((d) => d.away > 0).slice(0, DAYS);
-  $('daily').replaceChildren(...(days.length ? days.map(dayCell) : [make('li', 'bad', 'Forecast unavailable')]));
+  drawRow(days, now);
 
   // By day: today's high and tonight's low. After sunset only the low is left.
   const [first, second] = periods;
@@ -58,9 +82,9 @@ function drawForecast() {
 async function loadForecast() {
   let ok = true;
   try {
-    const body = await getJson(PLACE.forecast);
-    if (!forecastPeriods(body, Date.now()).length) throw new Error('no current periods');
-    forecast = { body, at: Date.now() };
+    const copy = await weekForecast(HOURLY_MS);
+    if (!forecastPeriods(copy.body, Date.now()).length) throw new Error('no current periods');
+    forecast = copy;
   } catch (err) {
     console.warn('forecast failed', err.message);
     ok = false;
@@ -69,15 +93,13 @@ async function loadForecast() {
   return ok;
 }
 
-let hourly = { body: null, at: 0 };
-
 function drawAdvice() {
   const now = Date.now();
   const body = now - hourly.at < FORECAST_MAX_AGE_MS ? hourly.body : null;
   $('advice').textContent = adviceFor(body, now, { hourOf, dayOf: (t) => dateParts(t).join('-'), clock });
 }
 
-async function loadAdvice() {
+async function loadHourly() {
   let ok = true;
   try {
     hourly = await hourlyForecast(HOURLY_MS);
@@ -85,7 +107,7 @@ async function loadAdvice() {
     console.warn('hourly forecast failed', err.message);
     ok = false;
   }
-  drawAdvice();
+  if (isOn('advice')) drawAdvice();
   return ok;
 }
 
@@ -192,7 +214,8 @@ async function loadAlerts() {
 export function startWeather() {
   every(WEATHER_MS, loadForecast);
   every(WEATHER_MS, loadConditions);
-  if (isOn('advice')) every(WEATHER_MS, loadAdvice);
+  if (isOn('advice') || settings.row === 'both') every(WEATHER_MS, loadHourly);
+  if (settings.row === 'both') setInterval(turnRow, ROW_MS);
   const check = every(ALERTS_MS, loadAlerts);
   setInterval(drawAlerts, 10_000);
   $('storm-dismiss').addEventListener('click', () => setDismissed(dismissal(activeStorms(), Date.now())));
