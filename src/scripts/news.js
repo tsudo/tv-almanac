@@ -19,7 +19,16 @@ let past = []; // cards already tried, oldest first
 let shownId = null; // the source on screen
 let cursor = { turn: -1, start: 0 };
 
+const TOPICS = new Map(NEWS.map((s) => [s.id, s.topic ?? 'news']));
+
+/** The icon beside a source's name. Cards have none. */
+function showIcon(topic) {
+  $('news-icon').toggleAttribute('hidden', !topic);
+  if (topic) $('news-icon').firstElementChild.setAttribute('href', `#topic-${topic}`);
+}
+
 function drawHeadlines({ id, name, items, at }) {
+  showIcon(TOPICS.get(id));
   const old = missing.has(id) || Date.now() - at > OLD_MS;
   show('news-source', old ? `${name}, last updated ${clock(at)}` : name, old);
   // Each time a source comes around, start after the last headline it showed.
@@ -69,6 +78,7 @@ function drawNextCard() {
     past = remember(past, id);
     showOnly(id);
     show('news-source', title);
+    showIcon(null);
     card.fit?.();
     return;
   }

@@ -84,16 +84,17 @@ export const CITIES = [
  *   kind     'rss' for any RSS feed, or 'hn' for Hacker News
  *   url      the feed's address
  *   home     the site's address, for the credits
+ *   topic    the icon beside the name: 'tech', 'science', 'space' or 'news' (optional, news if left out)
  *   science  true puts it under the science switch in Settings (optional)
  *   skip     leaves out titles that match this pattern (optional)
  */
 export const NEWS = [
-  { id: 'nasa', name: 'NASA', kind: 'rss', science: true, url: 'https://www.nasa.gov/feed/', home: 'https://www.nasa.gov/news/', skip: /^APOD\b/ },
-  { id: 'hn', name: 'Hacker News', kind: 'hn', url: 'https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10', home: 'https://news.ycombinator.com/' },
-  { id: 'sciencenews', name: 'Science News', kind: 'rss', science: true, url: 'https://www.sciencenews.org/feed', home: 'https://www.sciencenews.org/' },
+  { id: 'nasa', name: 'NASA', kind: 'rss', topic: 'space', science: true, url: 'https://www.nasa.gov/feed/', home: 'https://www.nasa.gov/news/', skip: /^APOD\b/ },
+  { id: 'hn', name: 'Hacker News', kind: 'hn', topic: 'tech', url: 'https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=10', home: 'https://news.ycombinator.com/' },
+  { id: 'sciencenews', name: 'Science News', kind: 'rss', topic: 'science', science: true, url: 'https://www.sciencenews.org/feed', home: 'https://www.sciencenews.org/' },
   { id: 'npr', name: 'NPR', kind: 'rss', url: 'https://feeds.npr.org/1001/rss.xml', home: 'https://www.npr.org/' },
-  { id: 'quanta', name: 'Quanta Magazine', kind: 'rss', science: true, url: 'https://www.quantamagazine.org/feed/', home: 'https://www.quantamagazine.org/' },
-  { id: 'skytel', name: 'Sky & Telescope', kind: 'rss', science: true, url: 'https://skyandtelescope.org/astronomy-news/feed/', home: 'https://skyandtelescope.org/' },
+  { id: 'quanta', name: 'Quanta Magazine', kind: 'rss', topic: 'science', science: true, url: 'https://www.quantamagazine.org/feed/', home: 'https://www.quantamagazine.org/' },
+  { id: 'skytel', name: 'Sky & Telescope', kind: 'rss', topic: 'space', science: true, url: 'https://skyandtelescope.org/astronomy-news/feed/', home: 'https://skyandtelescope.org/' },
 ];
 
 /* ---------- Stocks ---------- */

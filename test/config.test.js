@@ -54,6 +54,11 @@ test('ids are used once, and addresses are https', () => {
   for (const s of site.SCENES) assert.ok(Boolean(s.video) !== Boolean(s.channel), `${s.id}: set video or channel, not both`);
 });
 
+test('every news topic has an icon', () => {
+  const icons = readFileSync(new URL('../src/components/WeatherIcons.astro', import.meta.url), 'utf8');
+  for (const s of site.NEWS) assert.ok(icons.includes(`id="topic-${s.topic ?? 'news'}"`), `${s.id}: no icon for the topic ${s.topic}`);
+});
+
 test('every station icon is drawn in Icon.astro', () => {
   const icons = readFileSync(new URL('../src/components/Icon.astro', import.meta.url), 'utf8');
   for (const s of site.STATIONS) assert.match(icons, new RegExp(`\\b${s.icon}\\b`), `${s.id}: no icon named ${s.icon}`);
