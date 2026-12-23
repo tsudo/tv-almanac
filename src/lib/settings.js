@@ -1,6 +1,6 @@
 // Every setting a visitor can change, and how a set of them becomes a link. The first choice is the default.
 // Storm warnings are left out on purpose: they cannot be turned off.
-import { BACKGROUNDS } from '../config/colors.js';
+import { ACCENTS, BACKGROUNDS } from '../config/colors.js';
 import { CITIES, NEWS, NIGHT, SCENES, SPORTS, STOCKS, TEAM } from '../config/site.js';
 
 const ON_OFF = [['on', 'On'], ['off', 'Off']];
@@ -33,6 +33,7 @@ export const GROUPS = [
       { id: 'seconds', label: 'Seconds', note: 'Shown small, next to the sidebar clock.', choices: [['off', 'Off'], ['on', 'On']] },
       { id: 'date', label: 'Date', choices: [['long', 'Tue Dec 22'], ['iso', '2026-12-22']] },
       { id: 'background', label: 'Background', choices: BACKGROUNDS.map((b) => [b.id, b.label]) },
+      { id: 'accent', label: 'Accent color', note: 'Headings, chart lines and today’s date.', choices: ACCENTS.map((a) => [a.id, a.label]) },
       { id: 'brightness', label: 'Brightness', note: 'Overnight dimming adds to this. Storm warnings always show at full brightness.', choices: [['100', '100%'], ['70', '70%'], ['45', '45%'], ['25', '25%']] },
       { id: 'night', label: 'Overnight', note: `From ${hour(NIGHT.from)} to ${hour(NIGHT.to)}. The clock appears after 15 minutes without a button press.`, choices: [['clock', 'Clock only'], ['dim', 'Dimmed'], ['off', 'Full brightness']] },
       { id: 'zen', label: 'Zen mode', note: 'Live video keeps the clock and weather beside the picture.', choices: [['clock', 'Full-screen clock'], ...(SCENES.length ? [['scene', 'Live video']] : []), ['off', 'Off']] },

@@ -35,7 +35,7 @@ Three common changes:
 
 - **Your town for everyone who opens it.** In `site.js`, set `HOME_ZIP = '80202'`. Your repository is public, so your ZIP code will be too. Leave it empty to be asked on each screen instead.
 - **A radio station.** In `site.js`, copy a line in `STATIONS` and change it. The address must be the stream itself.
-- **A color scheme.** In `colors.js`, copy a line in `BACKGROUNDS` and change the colors. It appears in Settings by itself. The tests check that the text stays readable.
+- **A color scheme.** In `colors.js`, copy a line in `BACKGROUNDS` and change the colors. It appears in Settings by itself. For one more accent color, do the same in `ACCENTS`. The tests check that the text stays readable.
 
 ## Set it up with an AI assistant
 

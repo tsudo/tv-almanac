@@ -7,6 +7,7 @@ import { $, clock, every, hourOf, make, show } from './util.js';
 
 const NEWS_MS = 10 * 60_000;
 const OLD_MS = 3 * 60 * 60_000; // headlines older than this say when they are from
+const HEADLINES_SHOWN = 5; // fewer when they do not fit
 const ROTATE_S = 25; // seconds in view, so a turn waits while something covers it
 
 const good = new Map(); // source id -> { id, name, items, at }, kept when a later load fails
@@ -23,7 +24,7 @@ function drawHeadlines({ id, name, items, at }) {
   show('news-source', old ? `${name}, last updated ${clock(at)}` : name, old);
   // Each time a source comes around, start after the last headline it showed.
   if (cursor.turn !== turn) cursor = { turn, start: (next.get(id) ?? 0) % items.length };
-  const ordered = [...items.slice(cursor.start), ...items.slice(0, cursor.start)];
+  const ordered = [...items.slice(cursor.start), ...items.slice(0, cursor.start)].slice(0, HEADLINES_SHOWN);
   $('headlines').replaceChildren(...ordered.map((item) => {
     const li = document.createElement('li');
     const a = make('a', '', item.title);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BACKGROUNDS, COLORS } from '../src/config/colors.js';
+import { ACCENTS, BACKGROUNDS, COLORS } from '../src/config/colors.js';
 import * as site from '../src/config/site.js';
 import { findPlace } from '../src/lib/findplace.js';
 import { colorCss, policy } from '../src/lib/look.js';
@@ -30,6 +30,18 @@ test('text is readable on every background in colors.js', () => {
     assert.match(b.id, /^[a-z0-9-]+$/, `${b.id}: use lowercase letters and numbers`);
     assert.ok(colorCss().includes(`--panel:${b.panel}`), b.id);
   }
+});
+
+test('every accent is readable on every background', () => {
+  for (const a of ACCENTS.slice(1)) {
+    assert.match(a.id, /^[a-z0-9-]+$/, `${a.id}: use lowercase letters and numbers`);
+    for (const b of BACKGROUNDS) for (const under of ['bg', 'panel']) {
+      const got = contrast(a.accent, b[under]);
+      assert.ok(got >= NEEDED, `${a.id} on ${b.id} ${under} is ${got.toFixed(1)}, needs ${NEEDED}`);
+    }
+    assert.ok(colorCss().includes(`[data-accent='${a.id}']{--accent:${a.accent}}`), a.id);
+  }
+  assert.equal(ACCENTS[0].accent, undefined, 'the first accent keeps the background’s own');
 });
 
 test('ids are used once, and addresses are https', () => {

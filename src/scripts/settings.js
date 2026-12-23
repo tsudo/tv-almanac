@@ -17,9 +17,10 @@ function load() {
 export const settings = load();
 /** What the time of day favors now: { slides, cards }. */
 export const favored = (hour) => (settings.editions === 'on' && editionAt(EDITIONS, hour)) || { slides: [], cards: [] };
-/** Applies the brightness and background settings. The black layer is in main.css and page.css, the colors in config/colors.js. */
+/** Applies the brightness, background and accent settings. The black layer is in main.css and page.css, the colors in config/colors.js. */
 export function applyLook() {
   document.body.style.setProperty('--dark', String(1 - Number(settings.brightness) / 100));
   document.documentElement.dataset.background = settings.background;
+  document.documentElement.dataset.accent = settings.accent;
 }
 export const isOn = (id) => settings[id] === 'on';

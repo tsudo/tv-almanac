@@ -96,7 +96,7 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 .world .station { fill: #fff; stroke: #000; stroke-width: 0.6; }
 .world .halo { fill: var(--accent); opacity: 0.45; }
 .world .home { fill: none; stroke: #fff; stroke-width: 1; }
-.world .quake { fill: rgb(255 180 84 / 0.55); stroke: var(--accent); stroke-width: 0.5; }
+.world .quake { fill: var(--accent); fill-opacity: 0.55; stroke: var(--accent); stroke-width: 0.5; }
 .world .storm { fill: rgb(90 170 255 / 0.6); stroke: #cfe6ff; stroke-width: 0.6; }
 .world .fire, .world .volcano { fill: #ff5a4d; stroke: #000; stroke-width: 0.4; }
 .world .ice { fill: #fff; stroke: #000; stroke-width: 0.4; }
@@ -237,8 +237,8 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 .weather .label { font-size: var(--small); color: var(--muted); }
 
 .sprite { position: absolute; width: 0; height: 0; }
-.sun { fill: var(--accent); }
-.ray { stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; }
+.sun { fill: var(--sun); }
+.ray { stroke: var(--sun); stroke-width: 1.8; stroke-linecap: round; }
 .moonlight { fill: #e8e4d4; }
 .cloud { fill: #b4bfc5; }
 .drop { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; }
@@ -248,9 +248,9 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 #sky { flex: 1; display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: var(--s6); text-align: center; }
 #sky p { color: var(--muted); }
 #sky .arc { width: 100%; overflow: visible; }
-.arc path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.arc path { fill: none; stroke: var(--sun); stroke-width: 2.5; stroke-linecap: round; }
 .arc .horizon { stroke: var(--line); }
-.arc circle { fill: var(--accent); }
+.arc circle { fill: var(--sun); }
 #sky .ends { display: flex; justify-content: space-between; font-size: var(--large); }
 #sky b, #sky #moon-text { font-weight: 600; color: var(--text); }
 #sky .moon { width: 6rem; }
@@ -266,13 +266,16 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 #news h2 { font-size: var(--small); font-weight: 600; color: var(--accent); }
 /* Headlines that do not fit wrap into a second column, which is clipped, so none is cut in half. */
 #headlines { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; padding: 0; list-style: none; }
-#headlines li { width: 100%; padding: var(--s2) 0; }
+#headlines li { width: 100%; padding: var(--s3) 0; }
 #headlines a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--body); text-decoration: none; }
 #headlines a:hover, #headlines a:focus-visible { color: var(--accent); }
 #headlines a:focus-visible { outline-offset: -0.3rem; padding-left: var(--s3); }
 
 /* Cards that take turns with the headlines. */
-#games, #season, #month, #year, #word { flex: 1; min-height: 0; overflow: hidden; padding-top: var(--s1); }
+#games, #season, #month, #year, #word { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* Centered in the space left. Auto margins fall to zero when a card is full, so its top is never cut off. */
+:is(#games, #season, #month, #year, #word) > :first-child { margin-top: auto; }
+:is(#games, #season, #month, #year, #word) > :last-child { margin-bottom: auto; }
 #game-list { padding: 0; list-style: none; }
 #game-list li { display: grid; grid-template-columns: 7.2rem 1fr; padding: 0.08rem 0; line-height: 1.2; }
 #game-list .when { grid-row: span 2; color: var(--accent); font-variant-numeric: tabular-nums; }

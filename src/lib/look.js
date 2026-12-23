@@ -1,12 +1,13 @@
 // Turns config/colors.js into CSS, and lists the web addresses the page may use. Both run when the site is built.
-import { BACKGROUNDS, COLORS } from '../config/colors.js';
+import { ACCENTS, BACKGROUNDS, COLORS } from '../config/colors.js';
 
 const variables = (colors) => Object.entries(colors).filter(([name]) => !['id', 'label'].includes(name)).map(([name, value]) => `--${name}:${value}`).join(';');
 
-/** The color variables for the default background, then one rule for each choice. */
+/** The color variables for the default background, then one rule for each choice. Accents come last, so a chosen one wins over the background's. */
 export const colorCss = () => [
   `:root{${variables({ ...COLORS, ...BACKGROUNDS[0] })}}`,
   ...BACKGROUNDS.slice(1).map((b) => `:root[data-background='${b.id}']{${variables(b)}}`),
+  ...ACCENTS.slice(1).map((a) => `:root[data-accent='${a.id}']{${variables(a)}}`),
 ].join('');
 
 const hosts = (list) => [...new Set(list.map((s) => new URL(s.url).origin))].join(' ');

@@ -9,6 +9,7 @@ export const COLORS = {
   text: '#dfe5e8', // main text
   muted: '#9aa6ad', // labels and small print
   accent: '#ffb454', // headings, today, buttons, chart lines
+  sun: '#ffb454', // the sun in weather icons, whatever the accent is
   bad: '#ff7b72', // a feed that failed, or data that is late
   storm: '#b3231c', // the storm warning panel
 };
@@ -31,4 +32,16 @@ export const BACKGROUNDS = [
   { id: 'black', label: 'Black', bg: '#000000', panel: '#0a0c0e', line: '#262c31', veil: 'rgb(0 0 0 / 0.85)' },
   { id: 'navy', label: 'Navy', bg: '#0a101d', panel: '#111a2b', line: '#28344b', veil: 'rgb(10 16 29 / 0.85)' },
   { id: 'green', label: 'Green', bg: '#0a120f', panel: '#111c18', line: '#26362f', veil: 'rgb(10 18 15 / 0.85)' },
+];
+
+/**
+ * The choices under Accent in Settings. The first keeps the accent set above, or the background's own if it has one.
+ * To add one, copy a line and change it. Avoid blue and red: blue means rain or normal in the charts, and red means trouble.
+ */
+export const ACCENTS = [
+  { id: 'default', label: 'Amber' },
+  { id: 'mint', label: 'Mint', accent: '#7edb9c' },
+  { id: 'teal', label: 'Teal', accent: '#4fd1c5' },
+  { id: 'violet', label: 'Violet', accent: '#c4a7ff' },
+  { id: 'pink', label: 'Pink', accent: '#ff9ecb' },
 ];
