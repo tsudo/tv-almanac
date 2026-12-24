@@ -6,10 +6,10 @@
 /* ---------- Name ---------- */
 
 export const SITE = {
-  name: 'TV Almanac', // browser tab and bookmarks
-  shortName: 'TV Almanac', // under a home screen icon, so keep it short
-  description: 'Weather radar, the sky tonight and headlines for a TV you leave on.', // shown when the page is bookmarked or shared
-  about: 'A personal, noncommercial page for a TV you leave on. Made from the TV Almanac template.', // the About section in Settings
+  name: 'TV Fern', // browser tab and bookmarks
+  shortName: 'TV Fern', // under a home screen icon, so keep it short
+  description: 'A quiet screen for a TV you leave on: weather, the sky and headlines at a glance.', // shown when the page is bookmarked or shared
+  about: 'A personal, noncommercial page for a TV you leave on. Made from the TV Fern template.', // the About section in Settings
   searchable: false, // false asks search engines to leave the page out
 };
 

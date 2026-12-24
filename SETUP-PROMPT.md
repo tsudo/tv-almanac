@@ -3,7 +3,7 @@
 Copy everything in the box into an AI assistant that can edit GitHub repositories. Fill in what you know and leave the rest: the assistant will ask.
 
 ```text
-Help me set up my own copy of TV Almanac, a weather and news page for a TV, published free on GitHub Pages.
+Help me set up my own copy of TV Fern, a weather and news page for a TV, published free on GitHub Pages.
 The template is https://github.com/tsudo/tv-almanac
 
 What I want:

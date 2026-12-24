@@ -1,14 +1,17 @@
 // Zen mode covers the page with a large clock, the weather and any alerts. Settings can make it a silent live scene
 // from YouTube instead. A storm warning brings the map back until it ends.
 import { SCENES } from '../config/site.js';
+import { fernAt, fernDay } from '../lib/fern.js';
 import { pauseMap } from './map.js';
 import { settings } from './settings.js';
-import { $, saved, show } from './util.js';
+import { $, hourOf, saved, show } from './util.js';
+import { shape } from './world.js';
 
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 const CHECK_MS = 5000;
 const DEAD_MS = 45_000; // this long without playing counts as offline
 const PLAYING = 1;
+const FERN = settings.zen === 'clock';
 const SCENE = settings.zen === 'scene';
 
 let on = false;
@@ -18,6 +21,16 @@ let failures = 0;
 let frame = null;
 let playing = false;
 let lastPlayed = 0;
+
+let fernDrawn = null; // the hour it was drawn for
+
+/** Redrawn only when the hour changes, so it never moves while someone is looking at it. */
+function drawFern() {
+  const hour = hourOf(Date.now());
+  if (!FERN || !on || hour === fernDrawn) return;
+  fernDrawn = hour;
+  $('fern').replaceChildren(...fernAt(fernDay(hour)).flatMap(({ shade, leaves, stem }) => [shape('path', 'shade', { d: shade }), shape('path', 'leaves', { d: leaves }), shape('path', 'stem', { d: stem })]));
+}
 
 function play() {
   frame?.remove();
@@ -44,6 +57,7 @@ function apply() {
   document.body.classList.toggle(SCENE ? 'zen-scene' : 'zen-cover', visible);
   $('zen').hidden = !visible || !SCENE;
   pauseMap(visible, 'zen');
+  drawFern();
   if (visible && SCENE && !frame) play();
   if (!visible && frame) {
     frame.remove();
@@ -96,6 +110,7 @@ function onMessage(e) {
 }
 
 function check() {
+  drawFern();
   if (!frame) return;
   frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YOUTUBE);
   if (playing) lastPlayed = Date.now();

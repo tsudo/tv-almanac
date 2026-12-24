@@ -1,7 +1,7 @@
 {
-  "name": "tv-almanac",
+  "name": "tv-fern",
   "type": "module",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.34.9",

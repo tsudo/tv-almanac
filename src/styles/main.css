@@ -34,6 +34,12 @@ main { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 2
 /* The burn-in shift moves <main>, and inside a moved grid a fixed element is placed in its own grid cell. This frees both from theirs. */
 .zen-cover aside, .zen-cover .strip { grid-area: auto; }
 .zen-cover { background: #000; }
+/* The fern sits in the corner, behind the text and as dim as it. */
+#fern { display: none; }
+.zen-cover #fern { display: block; position: absolute; right: -3.5rem; bottom: 0; z-index: -1; width: 26rem; }
+#fern .shade { fill: #0a140d; }
+#fern .leaves { fill: #2f5a3c; }
+#fern .stem { fill: none; stroke: #47714f; stroke-width: 2; stroke-linecap: round; }
 .zen-cover .map-buttons { z-index: 4; }
 .zen-cover .strip { position: fixed; inset: auto auto 0 0; z-index: 4; background: none; border: 0; }
 .zen-cover #clock { display: block; font-size: 15rem; font-weight: 200; }

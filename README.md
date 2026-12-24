@@ -1,4 +1,4 @@
-# TV Almanac
+# TV Fern
 
 A web page for a TV you leave on: live weather radar, the forecast, storm warnings, tonight's sky, Earth and space pictures, headlines and a clock you can read from the couch. It is free to run, needs no account or API key, and works with a TV remote.
 

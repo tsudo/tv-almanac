@@ -36,7 +36,7 @@ export const GROUPS = [
       { id: 'accent', label: 'Accent color', note: 'Headings, chart lines and today’s date.', choices: ACCENTS.map((a) => [a.id, a.label]) },
       { id: 'brightness', label: 'Brightness', note: 'Overnight dimming adds to this. Storm warnings always show at full brightness.', choices: [['100', '100%'], ['70', '70%'], ['45', '45%'], ['25', '25%']] },
       { id: 'night', label: 'Overnight', note: `From ${hour(NIGHT.from)} to ${hour(NIGHT.to)}. The clock appears after 15 minutes without a button press.`, choices: [['clock', 'Clock only'], ['dim', 'Dimmed'], ['off', 'Full brightness']] },
-      { id: 'zen', label: 'Zen mode', note: 'Live video keeps the clock and weather beside the picture.', choices: [['clock', 'Full-screen clock'], ...(SCENES.length ? [['scene', 'Live video']] : []), ['off', 'Off']] },
+      { id: 'zen', label: 'Zen mode', note: 'The fern opens a little at a time through the day.', choices: [['clock', 'Clock and fern'], ['plain', 'Clock only'], ...(SCENES.length ? [['scene', 'Live video']] : []), ['off', 'Off']] },
     ],
   },
   {
