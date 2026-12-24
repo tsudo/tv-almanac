@@ -1,5 +1,6 @@
 // This screen's settings, from the link it was opened with or from the last time.
 import { EDITIONS } from '../config/site.js';
+import { linkZip, zipQuery } from '../lib/place.js';
 import { editionAt } from '../lib/turns.js';
 import { saved } from '../lib/storage.js';
 import { isLink, readSettings, writeSettings } from '../lib/settings.js';
@@ -10,7 +11,9 @@ function load() {
   if (!isLink(location.search)) return readSettings(saved.get('settings'));
   const values = readSettings(location.search);
   // Once saved, the address goes back to plain, so later changes on this screen are not undone by a reload.
-  if (saved.set('settings', writeSettings(values))) history.replaceState(null, '', location.pathname);
+  // A ZIP code in the same link stays, for main.js.
+  const zip = linkZip(location.search);
+  if (saved.set('settings', writeSettings(values))) history.replaceState(null, '', `${location.pathname}${zip && zipQuery(zip)}`);
   return values;
 }
 

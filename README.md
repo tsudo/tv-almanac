@@ -4,9 +4,10 @@ A web page for a TV you leave on: live weather radar, the forecast, storm warnin
 
 **Try it:** <https://tvfern.com/>. Enter a ZIP code. It works for the lower 48 states.
 
-## Two ways to use it
+## Ways to use it
 
 - **Use the page above.** Open it in your TV's browser, enter your ZIP code and pick your settings. Nothing to install. The ZIP code stays on your TV.
+- **Share a place.** A link such as <https://tvfern.com/?zip=80202> opens straight to that area. The ZIP code is in the address, so the web host can see it.
 - **Make your own copy.** Do this to change the name, colors, radio stations, news sources, stocks or teams. The steps are below and take a GitHub account and a browser.
 
 ## Make your own copy

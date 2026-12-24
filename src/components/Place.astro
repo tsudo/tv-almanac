@@ -11,11 +11,12 @@
     <button type="submit">Use this place</button>
   </form>
   <p id="place-status" role="status"></p>
-  <p>The ZIP code stays on this device. The National Weather Service is asked about the middle of its area. Lower 48 states only.</p>
+  <p id="place-link" hidden>Link to this place: <a></a></p>
+  <p>The ZIP code stays on this device, except in a link, where the web host can see it. The National Weather Service is asked about the middle of its area. Lower 48 states only.</p>
 </section>
 <script>
   import { findPlace } from '../lib/findplace.js';
-  import { HAS_PLACE, PLACE } from '../lib/place.js';
+  import { HAS_PLACE, linkZip, PLACE, zipQuery } from '../lib/place.js';
   import { BASE, saved } from '../lib/storage.js';
   import { getJson } from '../scripts/util.js';
 
@@ -23,6 +24,12 @@
   const zip = document.getElementById('zip') as HTMLInputElement;
   if (HAS_PLACE) document.getElementById('place-now').textContent = `Showing ${PLACE.name}, ${PLACE.area}${PLACE.zip ? ` (${PLACE.zip})` : ''}.`;
   else zip.focus();
+  if (PLACE.zip) {
+    const link = document.querySelector('#place-link a') as HTMLAnchorElement;
+    link.href = `${location.origin}${BASE}${zipQuery(PLACE.zip)}`;
+    link.textContent = link.href;
+    document.getElementById('place-link').hidden = false;
+  }
 
   document.getElementById('place-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -35,4 +42,11 @@
       say(err.message);
     }
   });
+
+  // A link such as ?zip=80202 fills in the form and sends it. If the lookup fails, the form is there to try again.
+  const asked = linkZip(location.search);
+  if (asked) {
+    zip.value = asked;
+    (document.getElementById('place-form') as HTMLFormElement).requestSubmit();
+  }
 </script>

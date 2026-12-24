@@ -50,7 +50,8 @@ export async function findPlace(zip, load, base = '/', now = Date.now()) {
     spots = await load(`${base}zips/${zip.slice(0, 2)}.json`);
   } catch (err) {
     console.warn('ZIP list failed', err.message);
-    throw new Error('Could not load the ZIP code list. Check the internet connection and try again.');
+    if (err.message !== 'HTTP 404') throw new Error('Could not load the ZIP code list. Check the internet connection and try again.');
+    spots = {}; // no ZIP code in the lower 48 starts with these two digits
   }
   const spot = spots[zip];
   if (!spot) throw new Error(`${zip} is not on the list. It covers the lower 48 states, and leaves out ZIP codes with only PO boxes. Try one next to it.`);

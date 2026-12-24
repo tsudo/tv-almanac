@@ -1,6 +1,6 @@
 import { HOME_ZIP } from '../config/site.js';
 import { findPlace } from '../lib/findplace.js';
-import { HAS_PLACE } from '../lib/place.js';
+import { HAS_PLACE, linkZip, PLACE, zipQuery } from '../lib/place.js';
 import { BASE, saved } from '../lib/storage.js';
 import { startAudio } from './audio.js';
 import { startMap } from './map.js';
@@ -112,7 +112,12 @@ function start() {
   document.addEventListener('visibilitychange', keepAwake);
 }
 
-if (HAS_PLACE) start();
+const asked = linkZip(location.search);
+if (asked && asked !== PLACE.zip) location.replace(`${BASE}settings/${zipQuery(asked)}`); // looks it up there, then comes back
+else if (HAS_PLACE) {
+  if (asked) history.replaceState(null, '', BASE); // so a later change of place is not undone by a reload
+  start();
+}
 else if (HOME_ZIP) findHome();
 else location.replace(`${BASE}settings/`);
 

@@ -17,6 +17,12 @@ export function readPlace(text, homeZip = '') {
   return place;
 }
 
+/** The ZIP code in a link such as ?zip=80202, or '' when there is none. A fixed HOME ignores it. */
+export const linkZip = (query, home = HOME) => (home ? '' : (new URLSearchParams(query).get('zip') ?? '').trim());
+
+/** The end of a link that opens this ZIP code. */
+export const zipQuery = (zip) => `?${new URLSearchParams({ zip })}`;
+
 const found = HOME ?? readPlace(saved.get('place'), HOME_ZIP);
 
 /** False until there is a place to show. The page then asks for a ZIP code instead of starting. */

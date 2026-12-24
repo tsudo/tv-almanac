@@ -6,7 +6,7 @@ import { ACCENTS, BACKGROUNDS, COLORS } from '../src/config/colors.js';
 import * as site from '../src/config/site.js';
 import { findPlace } from '../src/lib/findplace.js';
 import { colorCss, policy } from '../src/lib/look.js';
-import { readPlace } from '../src/lib/place.js';
+import { linkZip, readPlace, zipQuery } from '../src/lib/place.js';
 
 const light = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -114,7 +114,17 @@ test('a bad ZIP code, a missing one and a failed lookup each say what to do', as
   await assert.rejects(findPlace('802', web()), /five digits/);
   await assert.rejects(findPlace('80299', web()), /Try one next to it/);
   await assert.rejects(findPlace('10001', web()), /Could not load/);
+  await assert.rejects(findPlace('00000', async () => { throw new Error('HTTP 404'); }), /not on the list/);
   await assert.rejects(findPlace('80202', web({ 'https://api.weather.gov/points/39.75,-105': {} })), /did not answer/);
+});
+
+test('a ZIP link is read with or without settings, and a fixed place ignores it', () => {
+  assert.equal(linkZip('?zip=02134', null), '02134');
+  assert.equal(linkZip('?s=1&time=12&zip=80202', null), '80202');
+  assert.equal(linkZip('?s=1', null), '');
+  assert.equal(linkZip('?zip=80202', { name: 'Denver' }), '');
+  assert.equal(linkZip(zipQuery('02134'), null), '02134');
+  assert.equal(zipQuery('1&s=1'), '?zip=1%26s%3D1');
 });
 
 test('a damaged saved place is ignored, and a new HOME_ZIP replaces the old one', async () => {
