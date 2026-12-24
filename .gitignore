@@ -4,3 +4,17 @@ dist/
 .env*
 # Written before each build by scripts/get-news.mjs
 public/data/
+
+# Private keys and password stores
+*.pem
+*.key
+*.pfx
+*.p12
+*.ppk
+*.jks
+*.keystore
+*.kdbx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
