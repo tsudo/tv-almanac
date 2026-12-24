@@ -2,7 +2,7 @@
 
 A web page for a TV you leave on: live weather radar, the forecast, storm warnings, tonight's sky, Earth and space pictures, headlines and a clock you can read from the couch. It is free to run, needs no account or API key, and works with a TV remote.
 
-**Try it:** <https://tsudo.github.io/tv-almanac/>. Enter a ZIP code. It works for the lower 48 states.
+**Try it:** <https://tvfern.com/>. Enter a ZIP code. It works for the lower 48 states.
 
 ## Two ways to use it
 
