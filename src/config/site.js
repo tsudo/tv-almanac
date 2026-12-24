@@ -53,14 +53,15 @@ export const TURNS = { radar: 40, map: 20, picture: 45, inARow: 2 };
 /**
  * Parts of the day that favor some slides and cards: those get every other turn. Hours are 0 to 24, local time.
  * Hours not listed favor nothing.
- *   slides  charts: hours, week, record, world, station, cities, stars, daylight, moons, coming
+ *   slides  charts: hours, week, record, world, station, cities, stars, daylight, moons, coming,
+ *                   path, planets, orbits, year
  *           photos: disk, sun, region
  *   cards   sky, games, history, season, word, month, year
  */
 export const EDITIONS = [
-  { from: 5, to: 10, slides: ['hours', 'week', 'cities', 'disk'], cards: ['history', 'word', 'month'] },
+  { from: 5, to: 10, slides: ['hours', 'week', 'path', 'cities', 'disk'], cards: ['history', 'word', 'month'] },
   { from: 10, to: 17, slides: ['hours', 'week', 'record'], cards: [] },
-  { from: 17, to: 24, slides: ['stars', 'coming', 'week', 'station'], cards: ['games'] },
+  { from: 17, to: 24, slides: ['stars', 'planets', 'coming', 'week', 'station'], cards: ['games'] },
 ];
 
 /** Hours when the page is dimmed. A storm warning always shows at full brightness. */

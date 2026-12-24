@@ -22,7 +22,7 @@ export const GROUPS = [
       { id: 'earth', label: 'Earth pictures', choices: ON_OFF },
       { id: 'space', label: 'Space pictures', choices: ON_OFF },
       { id: 'station', label: 'Space station', choices: ON_OFF },
-      { id: 'sky', label: 'Sky charts', note: 'Day length, moon calendar, countdowns and a star chart.', choices: ON_OFF },
+      { id: 'sky', label: 'Sky charts', note: 'Sun, Moon, planets, stars, seasons and holiday countdowns.', choices: ON_OFF },
       { id: 'cities', label: 'World clock', choices: ON_OFF },
     ],
   },

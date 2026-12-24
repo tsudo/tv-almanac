@@ -13,6 +13,7 @@ import { difference } from '../lib/zones.js';
 import { BASE } from '../lib/storage.js';
 import { api } from './api.js';
 import { climateToday } from './cards.js';
+import { daySlides } from './daycharts.js';
 import { hourlyForecast, weekForecast } from './hourly.js';
 import { hoursSlide } from './hourchart.js';
 import { favored, isOn } from './settings.js';
@@ -321,10 +322,11 @@ function slides() {
     id: e.title, title: e.title, text: [`Satellite photo from ${day}.`, e.size && `${capital(e.size)}.`].filter(Boolean).join(' '), credit: 'NASA Worldview Snapshots', src: photoUrl(whereOn(e, date), EVENT_TEXT[e.kind].tall, date), card: () => eventCard(e),
   }));
   const [onEarth, inSpace] = [isOn('earth'), isOn('space')];
-  const sky = (id) => isOn('sky') && skySlides[id](now);
+  const sky = (id) => isOn('sky') && (skySlides[id] ?? daySlides[id])(now);
   return [
     isOn('hours') && hoursSlide(feeds.hourly.get(), now),
     isOn('hours') && weekSlide(feeds.week.get(), now),
+    sky('path'),
     isOn('hours') && recordSlide(feeds.week.get(), climateToday(now), now),
     onEarth && { id: 'world', title: 'What is happening', text: key.filter(Boolean).join(' ') || `Live reports are ${feeds.quakes.missing()}.`, credit: 'USGS and NASA EONET', element: earthMap.el, card: earthCard },
     onEarth && { id: 'disk', title: disk ? `Earth at ${clock(disk)}` : 'Earth from space', text: 'The whole planet from 22,236 miles up. City lights show on the night side.', credit: 'NOAA GOES-19', kind: 'disk', src: `${FULL_DISK}?t=${Math.floor((disk ?? now) / (10 * MINUTE))}`, card: skyCard },
@@ -333,10 +335,13 @@ function slides() {
     isOn('cities') && citiesSlide(),
     isOn('sky') && { ...sky('stars'), card: skyCard },
     inSpace && { id: 'sun', title: 'The Sun today', text: 'In ultraviolet light. The bright loops are hot gas held by magnetic fields.', credit: 'NASA/SDO and the AIA science team', kind: 'whole', src: `${SUN}?t=${Math.floor(now / HOUR)}`, card: sunCard },
+    sky('orbits'),
     sky('daylight'),
     onEarth && { id: 'region', title: `${PLACE.outline ? PLACE.area : `The ${PLACE.name} area`} from orbit`, text: `Satellite photo from ${day}.`, credit: 'NASA Worldview Snapshots', src: photoUrl(REGION, REGION.tall, date), outline: PLACE.outline && outlineOn(PLACE.outline, REGION), card: skyCard },
+    sky('planets'),
     sky('moons'),
     inSpace && { ...space, src: `${BASE}pictures/${space.id}.jpg`, card: launchCard },
+    sky('year'),
     sky('coming'),
     ...(onEarth ? morePhotos : []),
     onEarth && { ...earth, src: `${BASE}pictures/${earth.id}.jpg`, card: earthCard },

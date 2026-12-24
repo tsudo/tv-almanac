@@ -9,6 +9,8 @@ const TILT = 23.43928 * RAD;
 // Each pair is the value in 2000 and its change per century:
 // size, eccentricity, tilt, mean longitude, longitude of perihelion, longitude of the ascending node.
 const EARTH = [[1.00000261, 0.00000562], [0.01671123, -0.00004392], [-0.00001531, -0.01294668], [100.46457166, 35999.37244981], [102.93768193, 0.32327364], [0, 0]];
+// Hard to spot, so it is only in the view from above.
+const MERCURY = [[0.38709927, 0.00000037], [0.20563593, 0.00001906], [7.00497902, -0.00594749], [252.2503235, 149472.67411175], [77.45779628, 0.16047689], [48.33076593, -0.12534081]];
 const PLANETS = {
   Venus: [[0.72333566, 0.0000039], [0.00677672, -0.00004107], [3.39467605, -0.0007889], [181.9790995, 58517.81538729], [131.60246718, 0.00268329], [76.67984255, -0.27769418]],
   Mars: [[1.52371034, 0.00001847], [0.0933941, 0.00007882], [1.84969142, -0.00813131], [-4.55343205, 19140.30268499], [-23.94362959, 0.44441088], [49.55953891, -0.29257343]],
@@ -59,18 +61,47 @@ export function moonAt(now, place) {
   return { ...seen, height: seen.height - 0.95 * Math.cos(seen.height * RAD) }; // it is close enough that standing on the surface lowers it
 }
 
+/** Where something is in the sky, from its position relative to Earth. */
+function fromEarth([x, y, z], now, here) {
+  // The tables use the year 2000 sky. Turning by the slow wobble since then lines them up with today's horizon.
+  const wobble = 1.3969713 * ((now - J2000) / DAY / 36525) * RAD;
+  const long = Math.atan2(y, x) + wobble;
+  const flat = Math.hypot(x, y);
+  const [ex, ey, ez] = [flat * Math.cos(long), flat * Math.sin(long), z];
+  const across = Math.atan2(ey * Math.cos(TILT) - ez * Math.sin(TILT), ex);
+  const up = Math.asin((ey * Math.sin(TILT) + ez * Math.cos(TILT)) / Math.hypot(ex, ey, ez));
+  return horizontal(across / RAD, up / RAD, now, here);
+}
+
 /** Height above the horizon and compass bearing of each planet, in degrees. */
 export function planetsAt(now, here) {
   const earth = place(EARTH, now);
-  // The tables use the year 2000 sky. Turning by the slow wobble since then lines them up with today's horizon.
-  const wobble = 1.3969713 * ((now - J2000) / DAY / 36525) * RAD;
-  return Object.entries(PLANETS).map(([name, elements]) => {
-    const [x, y, z] = place(elements, now).map((v, i) => v - earth[i]);
-    const long = Math.atan2(y, x) + wobble;
-    const flat = Math.hypot(x, y);
-    const [ex, ey, ez] = [flat * Math.cos(long), flat * Math.sin(long), z];
-    const across = Math.atan2(ey * Math.cos(TILT) - ez * Math.sin(TILT), ex);
-    const up = Math.asin((ey * Math.sin(TILT) + ez * Math.cos(TILT)) / Math.hypot(ex, ey, ez));
-    return { name, ...horizontal(across / RAD, up / RAD, now, here) };
+  return Object.entries(PLANETS).map(([name, elements]) => ({ name, ...fromEarth(place(elements, now).map((v, i) => v - earth[i]), now, here) }));
+}
+
+/** The same for the Sun. */
+export const sunAt = (now, here) => fromEarth(place(EARTH, now).map((v) => -v), now, here);
+
+/** The planets out to Saturn, nearest the Sun first: direction from the Sun in degrees, and distance from Earth as a share of the Sun's. */
+export function solarSystem(now) {
+  const earth = place(EARTH, now);
+  const { Venus, ...outer } = PLANETS;
+  return Object.entries({ Mercury: MERCURY, Venus, Earth: EARTH, ...outer }).map(([name, elements]) => {
+    const spot = place(elements, now);
+    return { name, long: (Math.atan2(spot[1], spot[0]) / RAD + 360) % 360, fromEarth: Math.hypot(...spot.map((v, i) => v - earth[i])) };
   });
+}
+
+/** The first times a height goes up and down past a level between two times, as { up, down }. Either can be null. */
+export function crossings(height, from, to, level) {
+  const step = 5 * 60_000;
+  const found = { up: null, down: null };
+  let before = height(from) - level;
+  for (let t = from + step; t <= to; t += step) {
+    const after = height(t) - level;
+    const way = before < 0 && after >= 0 ? 'up' : before >= 0 && after < 0 ? 'down' : null;
+    if (way) found[way] ??= t - step + step * (before / (before - after));
+    before = after;
+  }
+  return found;
 }

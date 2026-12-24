@@ -151,6 +151,55 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 .coming strong { font-size: var(--title); font-weight: 500; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
 .coming b { display: block; font-size: var(--large); font-weight: 600; line-height: 1.2; }
 .coming span { font-size: var(--body); line-height: 1.25; color: var(--muted); }
+/* The Sun and Moon today, and planets tonight. Both use the shades of the sky. */
+.path-chart .dark, .night-chart .dark { fill: #05070d; }
+.path-chart .astronomical, .night-chart .astronomical { fill: #0e1c3a; }
+.path-chart .nautical, .night-chart .nautical { fill: #16305a; }
+.path-chart .civil, .night-chart .civil { fill: #23497a; }
+.path-chart .day, .night-chart .day { fill: #2b5f94; }
+.path-chart polyline { fill: none; stroke-width: 5; stroke-linejoin: round; }
+.path-chart .sun-line { stroke: var(--sun); }
+.path-chart .moon-line { stroke: #d5d9dc; stroke-width: 4; }
+.path-chart .ground { fill: rgb(0 0 0 / 0.68); }
+.path-chart .horizon { stroke: rgb(255 255 255 / 0.55); stroke-width: 2; }
+.path-chart .now, .night-chart .now { stroke: #fff; stroke-width: 2; stroke-dasharray: 5 7; }
+.path-chart .sun-dot { fill: var(--sun); stroke: #000; stroke-width: 3; }
+.path-chart .mark { font-size: 26px; font-weight: 600; paint-order: stroke; stroke: #05070d; stroke-width: 6; stroke-linejoin: round; }
+.path-chart .scale, .night-chart .scale { font-size: 23px; fill: var(--muted); }
+.night-chart .rule { stroke: rgb(255 255 255 / 0.12); stroke-width: 1; }
+.night-chart .between { stroke: rgb(255 255 255 / 0.16); stroke-width: 1; }
+.night-chart .name { font-size: 31px; font-weight: 600; }
+.night-chart .best { font-size: 23px; fill: var(--muted); }
+.night-chart .low { opacity: 0.35; }
+.night-chart .moon { fill: #ece6d6; }
+.night-chart .venus, .orbit-chart .dot.venus { fill: #f6e7b0; }
+.night-chart .mars, .orbit-chart .dot.mars { fill: #ff8a5c; }
+.night-chart .jupiter, .orbit-chart .dot.jupiter { fill: #e3b98a; }
+.night-chart .saturn, .orbit-chart .dot.saturn { fill: #d8c878; }
+/* The planets from above. */
+.orbit-chart .ring { fill: none; stroke: #2a3642; stroke-width: 0.5; }
+.orbit-chart .sun-dot { fill: var(--sun); }
+.orbit-chart .trail { fill: none; stroke: #8fa6c9; stroke-width: 1.4; stroke-linecap: round; opacity: 0.6; }
+.orbit-chart .dot.mercury { fill: #b9b4ac; }
+.orbit-chart .dot.earth { fill: #5aa9ff; }
+.orbit-chart .saturn-ring { fill: none; stroke: #d8c878; stroke-width: 0.8; }
+.orbit-chart text { font-size: 7px; paint-order: stroke; stroke: #000; stroke-width: 1.8; stroke-linejoin: round; }
+.orbit-chart .earth { font-weight: 600; }
+/* The wheel of the year, with the next holidays beside it. */
+.sky-chart.wheel { grid-template-columns: 27rem 1fr; gap: var(--s5); }
+.wheel .coming { padding: 0; }
+.wheel .coming li { grid-template-columns: 7.4rem 1fr; gap: var(--s4); }
+.wheel-chart .season { fill: none; stroke-width: 40; }
+.wheel-chart .winter { stroke: #4a86c8; }
+.wheel-chart .spring { stroke: #4f9d69; }
+.wheel-chart .summer { stroke: #d3a032; }
+.wheel-chart .fall { stroke: #c0653a; }
+.wheel-chart .holiday { fill: #fff; stroke: rgb(0 0 0 / 0.6); stroke-width: 2; }
+.wheel-chart .today { stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.wheel-chart .name { font-size: 24px; font-weight: 600; }
+.wheel-chart .month { font-size: 22px; fill: var(--muted); }
+.wheel-chart .month.current { fill: var(--text); font-weight: 600; }
+.wheel-chart .year { font-size: 50px; font-weight: 600; }
 /* The week ahead, and today against the record. */
 .week-chart .day { font-size: 32px; font-weight: 600; }
 .week-chart .chance { font-size: 27px; font-weight: 600; fill: #7db4f0; }

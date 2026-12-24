@@ -112,7 +112,7 @@ function daylightCard(now) {
 
 let month = null;
 
-function moonDisk(at, r) {
+export function moonDisk(at, r) {
   const g = shape('g', 'moon-disk', {});
   g.append(shape('circle', '', { r }), shape('path', '', { d: moonPath(moonPhase(at).angle, r) }));
   return g;
@@ -165,7 +165,7 @@ const AT_ECLIPSE_PLACE = milesBetween(CENTER, ECLIPSE_PLACE) < 60;
 const MOON_UP = 10; // degrees above the horizon
 const DARK_LIT = 35; // percent of the moon lit; more than this hides faint meteors
 
-function countdown(n, tonight) {
+export function countdown(n, tonight) {
   if (n <= 0) return tonight ? 'Tonight' : 'Today';
   if (n >= 700) return `${Math.floor(n / 365.25)} years`;
   return `${n} ${n === 1 ? 'day' : 'days'}`;
