@@ -81,3 +81,31 @@ export function recordSlide(body, climate, now) {
     credit: 'NWS forecast, NOAA normals and records', element: frame,
   };
 }
+
+const inches = (n) => (n < 0.05 ? '0' : n.toFixed(1));
+const monthName = (month) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+
+/** Twelve months of rain as bars, with a line across each at its normal. Null without the totals. */
+export function rainSlide(climate) {
+  const rain = climate?.rain;
+  if (!rain) return null;
+  const [top, bottom] = [60, 400];
+  const most = Math.max(4, ...rain.months.flatMap((m) => [m.total ?? 0, m.normal ?? 0]));
+  const y = (n) => bottom - (n / most) * (bottom - top);
+  const step = WIDE / rain.months.length;
+  const { frame, svg } = drawing('rain-chart', `0 0 ${WIDE} 450`, 'Chart of the rain in each of the last 12 months against normal');
+  svg.append(shape('line', 'base', { x1: 0, x2: WIDE, y1: bottom, y2: bottom }), ...rain.months.flatMap((m, i) => {
+    const middle = (i + 0.5) * step;
+    const label = Math.min(y(m.total ?? 0), Math.abs(y(m.total ?? 0) - y(m.normal ?? 0)) < 44 ? y(m.normal ?? 0) : bottom) - 12;
+    return [
+      shape('rect', 'total', { x: middle - 24, y: y(m.total ?? 0), width: 48, height: bottom - y(m.total ?? 0) }),
+      ...(m.normal === null ? [] : [shape('line', 'usual', { x1: middle - 34, x2: middle + 34, y1: y(m.normal), y2: y(m.normal) })]),
+      words('value', middle, label, m.total === null ? '?' : inches(m.total)),
+      words('month', middle, bottom + 36, monthName(m.month)),
+    ];
+  }));
+  const { total, normal } = rain.year;
+  const gap = total === null || normal === null ? null : total - normal;
+  const year = gap === null ? '' : `${rain.through.slice(0, 4)} has had ${total.toFixed(1)} inches, ${Math.abs(gap) < 0.05 ? 'which is normal' : `${Math.abs(gap).toFixed(1)} ${gap > 0 ? 'above' : 'below'} normal`} so far.`;
+  return { id: 'rain', title: `Rain by month for ${PLACE.name}`, text: `${year} Bars are inches of rain and melted snow. The line across each is normal.`.trim(), credit: 'NOAA Regional Climate Centers', element: frame };
+}

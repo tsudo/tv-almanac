@@ -35,7 +35,7 @@ const ticker = `https://www.tradingview-widget.com/embed-widget/ticker-tape/?loc
           <button type="button" id="zen-button" aria-pressed="false" data-hint="Zen mode" aria-label="Zen mode"><Icon name="lotus" /></button>
           <button type="button" id="zen-next" data-hint="Next scene" aria-label="Next scene"><Icon name="next" /></button>
           <div class="menu" hidden={!STATIONS.length}>
-            <button type="button" id="audio-button" aria-expanded="false" aria-controls="audio-menu" data-hint="Audio" aria-label="Audio: Silent"><Icon name="mute" /></button>
+            <button type="button" id="audio-button" aria-expanded="false" aria-controls="audio-menu" data-hint="Audio" aria-label="Audio: Silent"><Icon name="mute" /><Icon name="sound" /></button>
             <div class="menu-list" id="audio-menu" role="group" aria-label="Audio" hidden>
               {[{ id: 'silent', label: 'Silent', icon: 'mute' }, ...STATIONS].map((s) => (
                 <button type="button" data-station={s.id} aria-pressed={String(s.id === 'silent')}><Icon name={s.icon} />{s.label}</button>
@@ -63,22 +63,17 @@ const ticker = `https://www.tradingview-widget.com/embed-widget/ticker-tape/?loc
           <p id="date"></p>
         </header>
 
+        <button type="button" id="storm-show" hidden></button>
+        <p id="alert-status" class="sr" role="status">Checking alerts</p>
+
         <section class="weather" aria-label="Weather">
           <div class="now">
             <span id="now-icon"></span>
             <p id="temp"></p>
-            <div>
-              <p class="label">Now</p>
-              <p id="now-text">Weather loading</p>
-              <p><span id="range"></span> <span id="wind"></span></p>
-            </div>
+            <div id="fact"><p id="now-text">Weather loading</p></div>
           </div>
-          <p id="advice"></p>
           <ul id="daily"></ul>
         </section>
-
-        <button type="button" id="storm-show" hidden></button>
-        <p id="alert-status" role="status">Checking alerts</p>
 
         <section id="storm" hidden role="alert">
           <h1 id="storm-event"></h1>
@@ -125,6 +120,10 @@ const ticker = `https://www.tradingview-widget.com/embed-widget/ticker-tape/?loc
             <p id="word-name"></p>
             <p id="word-kind"></p>
             <div id="word-meanings"></div>
+          </div>
+          <div id="christmas" hidden>
+            <p id="christmas-name"></p>
+            <p id="christmas-text"></p>
           </div>
           <div id="season" hidden>
             <p id="season-day"></p>

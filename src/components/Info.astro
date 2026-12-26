@@ -8,7 +8,7 @@ const CREDITS = [
   ['Forecast, conditions and alerts', [['National Weather Service', 'https://www.weather.gov/']]],
   ['Radar', [['NWS radar from the Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
   ['Storm outlooks, watches and discussions', [['NOAA Storm Prediction Center', 'https://www.spc.noaa.gov/'], ['Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
-  ['Satellite and rainfall', [['NOAA GOES and MRMS from the Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/']]],
+  ['Satellite and rainfall', [['NOAA GOES and MRMS from the Iowa Environmental Mesonet', 'https://mesonet.agron.iastate.edu/'], ['National Weather Service rainfall analysis', 'https://water.noaa.gov/']]],
   ['Temperature map', [['National Digital Forecast Database', 'https://digital.weather.gov/']]],
   ['Map', [['OpenFreeMap', 'https://openfreemap.org/'], ['OpenMapTiles', 'https://www.openmaptiles.org/'], ['OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'], ['MapLibre', 'https://maplibre.org/']]],
   ['Headlines', names(NEWS.filter((s) => !s.science))],
@@ -26,6 +26,7 @@ const CREDITS = [
   ['Earthquakes and natural events', [['USGS', 'https://earthquake.usgs.gov/'], ['NASA EONET', 'https://eonet.gsfc.nasa.gov/']]],
   ['Satellite photos and world map', [['NASA Worldview Snapshots and Blue Marble', 'https://wvs.earthdata.nasa.gov/']]],
   ['Daily pictures', [['NASA Image and Video Library', 'https://images.nasa.gov/'], ['ESA/Hubble', 'https://esahubble.org/']]],
+  ['Winter and holiday pictures', [['Wikimedia Commons', 'https://commons.wikimedia.org/']]],
   ['Radio', names(STATIONS)],
 ].filter(([, who]) => who.length);
 ---

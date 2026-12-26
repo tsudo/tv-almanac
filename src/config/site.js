@@ -53,14 +53,14 @@ export const TURNS = { radar: 40, map: 20, picture: 45, inARow: 2 };
 /**
  * Parts of the day that favor some slides and cards: those get every other turn. Hours are 0 to 24, local time.
  * Hours not listed favor nothing.
- *   slides  charts: hours, week, record, world, station, cities, stars, daylight, moons, coming,
+ *   slides  charts: hours, week, record, rain, world, station, cities, stars, daylight, moons, coming,
  *                   path, planets, orbits, year
  *           photos: disk, sun, region
- *   cards   sky, games, history, season, word, month, year
+ *   cards   sky, games, history, christmas, season, word, month, year
  */
 export const EDITIONS = [
   { from: 5, to: 10, slides: ['hours', 'week', 'path', 'cities', 'disk'], cards: ['history', 'word', 'month'] },
-  { from: 10, to: 17, slides: ['hours', 'week', 'record'], cards: [] },
+  { from: 10, to: 17, slides: ['hours', 'week', 'record', 'rain'], cards: [] },
   { from: 17, to: 24, slides: ['stars', 'planets', 'coming', 'week', 'station'], cards: ['games'] },
 ];
 
@@ -137,13 +137,13 @@ export const SPORTS = [];
  * Radio in the audio menu. The page is always silent until someone picks one.
  *   id     short name, no spaces, used once
  *   label  shown in the menu
- *   icon   'note' or 'code'. More can be drawn in src/components/Icon.astro
+ *   icon   'note', the same for every station. More can be drawn in src/components/Icon.astro
  *   url    the stream itself: https, and it plays by itself in a browser tab. Not a web page, and not a .pls or .m3u file
  *   home   the station's site, for the credits
  */
 export const STATIONS = [
   { id: 'jazz', label: 'Jazz24', icon: 'note', url: 'https://knkx-live-a.edge.audiocdn.com/6285_128k', home: 'https://www.jazz24.org/' },
-  { id: 'code', label: 'Code', icon: 'code', url: 'https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3', home: 'https://coderadio.freecodecamp.org/' },
+  { id: 'code', label: 'Code', icon: 'note', url: 'https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3', home: 'https://coderadio.freecodecamp.org/' },
 ];
 
 /**

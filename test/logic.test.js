@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boundsOf, currentConditions, dailyForecast, dismissal, forecastPeriods, hourSteps, lasting, skyIcon, sortAlerts, undismissed } from '../src/lib/logic.js';
+import { boundsOf, currentConditions, currentFacts, dailyForecast, dismissal, factTurns, forecastPeriods, hourSteps, lasting, skyIcon, sortAlerts, undismissed } from '../src/lib/logic.js';
 
 const NOW = Date.parse('2026-04-01T20:00:00Z');
 const alert = (event, extra = {}) => ({
@@ -71,11 +71,19 @@ test('bounds cover Polygon and MultiPolygon', () => {
   assert.equal(boundsOf(null), null);
 });
 
+test('readings take turns with a label, and missing ones get no turn', () => {
+  const now = { temp: 37, feels: 29, text: 'Cloudy', wind: 'NW 12 mph', gust: 32, humidity: 60 };
+  assert.deepEqual(currentFacts(now, { high: 48, low: 31 }, ''), [['Now', 'Cloudy'], ['Feels like', '29°'], ['Wind', 'NW 12 mph'], ['Gusts', '32 mph'], ['High and low', '48° / 31°'], ['Humidity', '60%']]);
+  assert.deepEqual(currentFacts({ ...now, feels: null, wind: '', gust: null, humidity: null }, { low: 31 }, '18:53'), [['At 18:53', 'Cloudy'], ['Tonight’s low', '31°']]);
+  assert.deepEqual(currentFacts({ temp: 0, feels: 0, text: '', wind: '', gust: null, humidity: null }, null, ''), []);
+});
+
 test('conditions skip readings with no temperature and refuse old ones', () => {
   const obs = (min, c) => ({ properties: { timestamp: new Date(NOW - min * 60_000).toISOString(), temperature: { value: c }, windSpeed: { value: 16.1 }, windDirection: { value: 200 }, textDescription: 'Cloudy' } });
   const out = currentConditions({ features: [obs(5, null), obs(10, 15)] }, NOW);
   assert.equal(out.temp, 59);
   assert.equal(out.wind, 'S 10 mph');
+  assert.deepEqual([out.feels, out.gust, out.humidity], [null, null, null]);
   assert.equal(currentConditions({ features: [obs(150, 15)] }, NOW), null);
   assert.throws(() => currentConditions({}, NOW), TypeError);
 });
@@ -110,4 +118,19 @@ test('a wet night gives the day its picture, and hours go in steps with the high
   const hours = [0, 5, 60, 10, 0, 20, 0, 0].map((rain, start) => ({ start, rain }));
   assert.deepEqual(hourSteps(hours), [{ start: 1, rain: 60 }, { start: 4, rain: 20 }, { start: 7, rain: 0 }]);
   assert.deepEqual(hourSteps([]), []);
+});
+
+test('alerts and the day line take turns with the readings', () => {
+  const readings = [['Now', 'Cloudy'], ['Wind', 'N 5 mph']];
+  const day = ['Today', 'Cold all day'];
+  const none = [['Alerts', 'None']];
+  const two = [['Alert', 'Flood Watch', 'alert'], ['Alert', 'Wind Advisory', 'alert']];
+  const values = (parts) => factTurns({ readings, day, alerts: none, urgent: false, zen: false, ...parts }).map((f) => f[1]);
+  assert.deepEqual(values({}), ['Cloudy', 'Cold all day', 'N 5 mph', 'None']);
+  assert.deepEqual(values({ alerts: two, urgent: true }), ['Flood Watch', 'Cloudy', 'Wind Advisory', 'Cold all day', 'Flood Watch', 'N 5 mph']);
+  assert.deepEqual(values({ alerts: two, urgent: true, readings: [], day: null }), ['Flood Watch', 'Wind Advisory']);
+  assert.deepEqual(values({ zen: true }), ['Cold all day']);
+  assert.deepEqual(values({ zen: true, day: null }), ['Cloudy']);
+  assert.deepEqual(values({ zen: true, alerts: two, urgent: true }), ['Flood Watch', 'Wind Advisory']);
+  assert.deepEqual(values({ readings: [], day: null, alerts: [] }), []);
 });

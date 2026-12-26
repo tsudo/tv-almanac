@@ -70,9 +70,7 @@ function choose(id) {
   retry = null;
   release();
   for (const b of buttons) {
-    const chosen = b.dataset.station === (current?.id ?? 'silent');
-    b.setAttribute('aria-pressed', String(chosen));
-    if (chosen) $('audio-button').replaceChildren(b.querySelector('svg').cloneNode(true));
+    b.setAttribute('aria-pressed', String(b.dataset.station === (current?.id ?? 'silent')));
   }
   $('audio-button').classList.toggle('on', Boolean(current));
   $('audio-button').setAttribute('aria-label', `Audio: ${current?.label ?? 'Silent'}`);

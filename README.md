@@ -27,8 +27,9 @@ Each file explains itself: a comment above every block says what it does, what v
 | --- | --- |
 | Name, ZIP code, news, stocks, teams, radio, live video, world clock, night hours | `src/config/site.js` |
 | Colors and color schemes | `src/config/colors.js` |
-| Daily pictures | `src/config/pictures.js`, and the files in `public/pictures` |
+| Daily and seasonal pictures | `src/config/pictures.js`, and the files in `public/pictures` |
 | Word of the day | `src/config/words.js` |
+| Christmas facts and lore | `src/config/christmas.js` |
 | Icon | `public/icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `favicon.ico` |
 | How often headlines update | `.github/workflows/publish.yml` |
 

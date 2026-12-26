@@ -26,7 +26,7 @@ main { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 2
 .zen-mode header { display: block; }
 .zen-mode #clock { font-size: 7.6rem; font-weight: 300; }
 .zen-mode #clock-seconds { margin-left: var(--s3); font-size: 2.8rem; font-weight: 300; }
-.zen-mode #date { margin-top: var(--s2); font-size: var(--large); }
+.zen-mode #date { margin-top: var(--s2); }
 
 /* The cover: the sidebar grows over the whole page. The Zen and audio buttons and the audio status stay on top of it. */
 @keyframes cover { from { transform: translateY(-100%); } }
@@ -44,24 +44,21 @@ main { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) 2
 .zen-cover .strip { position: fixed; inset: auto auto 0 0; z-index: 4; background: none; border: 0; }
 .zen-cover #clock { display: block; font-size: 15rem; font-weight: 200; }
 .zen-cover #clock-seconds { margin-left: var(--s5); font-size: 4.5rem; font-weight: 200; }
-.zen-cover #date { margin-top: var(--s4); font-size: var(--title); }
+.zen-cover #date { margin-top: var(--s4); }
 .zen-cover .weather { width: 44rem; }
 .zen-cover .weather .now { justify-content: center; gap: var(--s6); padding-top: var(--s6); text-align: left; font-size: var(--large); }
 .zen-cover .weather .now svg { width: 5rem; height: 5rem; }
 .zen-cover .weather .label { font-size: var(--large); }
 .zen-cover #temp { font-size: 4.6rem; font-weight: 300; }
-.zen-cover #now-text { font-size: 1.6rem; }
-.zen-cover #advice { margin-top: var(--s4); font-size: var(--large); }
+.zen-cover #now-text { font-size: 1.8rem; }
 .zen-cover #daily { padding-top: var(--s5); margin-top: var(--s5); }
 .zen-cover #daily li { font-size: var(--body); }
 .zen-cover #storm-show { width: auto; padding: var(--s3) var(--s6); font-size: var(--large); }
-.zen-cover #alert-status { font-size: var(--large); }
 /* Softer text for a dark room. Small text stays a little brighter than the clock, and alerts keep their full color. */
 .zen-mode header, .zen-mode .weather { --text: #a3acb1; --muted: #8a949a; color: var(--text); }
 .zen-mode #clock, .zen-mode #temp { color: #848d92; }
 .zen-mode .weather svg { opacity: 0.6; }
 .zen-mode #daily { display: flex; }
-.zen-mode #alert-status:not(.active):not(.bad) { display: none; }
 
 .map-status {
   display: flex; gap: var(--s5); min-width: 0; color: var(--muted); font-size: var(--small); white-space: nowrap; overflow: hidden;
@@ -102,6 +99,11 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 .world .station { fill: #fff; stroke: #000; stroke-width: 0.6; }
 .world .halo { fill: var(--accent); opacity: 0.45; }
 .world .home { fill: none; stroke: #fff; stroke-width: 1; }
+.world .stop { fill: rgb(255 255 255 / 0.45); }
+.world .stop.done { fill: #ffd966; }
+.world .flown { fill: none; stroke: #ffd966; stroke-width: 0.8; opacity: 0.7; }
+.world .santa-halo { fill: #ff4d4d; opacity: 0.4; }
+.world .santa { fill: #e02020; stroke: #fff; stroke-width: 1; }
 .world .quake { fill: var(--accent); fill-opacity: 0.55; stroke: var(--accent); stroke-width: 0.5; }
 .world .storm { fill: rgb(90 170 255 / 0.6); stroke: #cfe6ff; stroke-width: 0.6; }
 .world .fire, .world .volcano { fill: #ff5a4d; stroke: #000; stroke-width: 0.4; }
@@ -213,6 +215,12 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 .week-chart .freezing { stroke: #9ec9ff; stroke-width: 2; stroke-dasharray: 8 8; opacity: 0.6; }
 .week-chart .value, .record-chart .value { font-size: 32px; font-weight: 600; paint-order: stroke; stroke: #000; stroke-width: 6; stroke-linejoin: round; }
 .week-chart .value.low, .record-chart .value.low { font-weight: 400; }
+/* Rain by month. */
+.rain-chart .base { stroke: rgb(255 255 255 / 0.3); stroke-width: 1; }
+.rain-chart .total { fill: #4a94e8; }
+.rain-chart .usual { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.rain-chart .value { font-size: 28px; font-weight: 600; paint-order: stroke; stroke: #000; stroke-width: 6; stroke-linejoin: round; }
+.rain-chart .month { font-size: 25px; fill: var(--muted); }
 .record-chart .name { font-size: 30px; }
 .record-chart .rule { stroke: rgb(255 255 255 / 0.15); stroke-width: 1; }
 .record-chart .record { fill: #46515a; }
@@ -242,7 +250,8 @@ figcaption small { font-size: var(--small); color: var(--muted); }
 /* Each part of the sidebar eases in when it takes its turn. */
 @keyframes fade { from { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(0.7rem); } }
-#place, #daily, #daily li, #news, #headlines, #sky, #games, #season, #month, #year, #history, #word { animation: arrive 0.6s ease-out; }
+#place, #daily, #daily li, #news, #headlines, #sky, #games, #season, #month, #year, #history, #word, #christmas { animation: arrive 0.6s ease-out; }
+#fact > * { animation: fade 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 
 button, .button {
@@ -267,22 +276,23 @@ button:hover, .button:hover { color: var(--text); }
 
 aside { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s4) var(--s5) var(--s3); background: var(--panel); border-left: 1px solid var(--line); }
 
-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s3); }
 #clock { font-size: 3.2rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 #clock-seconds { margin-left: var(--s2); font-size: var(--large); font-weight: 400; color: var(--muted); }
 #clock-seconds:empty { display: none; }
-#date { font-size: var(--large); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#date { font-size: var(--title); line-height: 1; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .weather svg { display: block; width: 1.8rem; height: 1.8rem; margin: 0 auto; }
 .weather .now { display: flex; align-items: center; gap: var(--s4); }
 .weather .now svg { width: 3.3rem; height: 3.3rem; }
 #temp { font-size: 2.9rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
-#now-text { font-size: var(--body); font-weight: 600; line-height: 1.2; }
-.weather .now > div { min-width: 0; }
+#now-text { font-size: var(--large); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+/* Room for two lines, so nothing below moves when a long reading has its turn. */
+#fact { flex: 1; min-width: 0; min-height: 4.6rem; display: flex; flex-direction: column; justify-content: center; }
+.zen-cover #fact { flex: none; max-width: 22rem; }
 .weather .now { padding-top: var(--s2); border-top: 1px solid var(--line); }
-#advice { margin-top: var(--s2); font-size: var(--body); line-height: 1.25; }
+#advice { flex: 0 0 100%; font-size: var(--large); line-height: 1.25; }
 #advice:empty { display: none; }
-#wind { margin-left: var(--s3); }
 #daily { display: flex; padding: var(--s3) 0 0; margin-top: var(--s2); list-style: none; border-top: 1px solid var(--line); }
 #daily li { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s3); line-height: 1.25; white-space: nowrap; }
 #daily svg { width: 2.4rem; height: 2.4rem; margin: 0; }
@@ -313,9 +323,13 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 .moon path { fill: #e8e4d4; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-#alert-status { padding: 0.15rem var(--s4); border-left: 0.25rem solid var(--line); color: var(--muted); }
-#alert-status.active { border-color: var(--accent); color: var(--text); }
-.bad, #alert-status.bad { color: var(--bad); border-color: var(--bad); }
+.bad { color: var(--bad); }
+/* An alert, or a failed check for one, has a bar beside it so it stands out from the readings. */
+#fact.alert, #fact.bad { padding-left: var(--s4); border-left: 0.25rem solid var(--accent); }
+#fact.bad { border-color: var(--bad); }
+#fact.alert .label, #fact.alert #now-text { color: var(--accent); }
+#fact.bad .label, #fact.bad #now-text { color: var(--bad); }
+#fact .long { font-size: var(--body); }
 
 #news { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: var(--s3); }
 /* Every card has the same frame: a label with a strong rule, and a faint panel below it. */
@@ -335,10 +349,10 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 #headlines a:focus-visible { outline-offset: -0.3rem; padding-left: var(--s3); }
 
 /* Cards that take turns with the headlines. */
-#games, #season, #month, #year, #word { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+#games, #season, #month, #year, #word, #christmas { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* Centered in the space left. Auto margins fall to zero when a card is full, so its top is never cut off. */
-:is(#games, #season, #month, #year, #word) > :first-child { margin-top: auto; }
-:is(#games, #season, #month, #year, #word) > :last-child { margin-bottom: auto; }
+:is(#games, #season, #month, #year, #word, #christmas) > :first-child { margin-top: auto; }
+:is(#games, #season, #month, #year, #word, #christmas) > :last-child { margin-bottom: auto; }
 #game-list { padding: 0; list-style: none; }
 #game-list li { display: grid; grid-template-columns: 7.2rem 1fr; padding: 0.08rem 0; line-height: 1.2; }
 #game-list .when { grid-row: span 2; color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -356,6 +370,9 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 #word-meanings p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; margin-top: var(--s3); font-size: var(--body); }
 
 #word-meanings .example { color: var(--muted); }
+
+#christmas-name { font-size: 2rem; font-weight: 600; line-height: 1.15; }
+#christmas-text { margin-top: var(--s3); font-size: var(--body); }
 
 #season-day { font-size: var(--large); font-weight: 600; }
 #season-next { color: var(--muted); }
@@ -379,6 +396,7 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 
 /* A button whose choices open below it. */
 .menu { position: relative; }
+#audio-button:not(.on) svg:last-child, #audio-button.on svg:first-child { display: none; }
 #audio-button.on { color: var(--accent); border-color: var(--accent); }
 .menu-list { position: absolute; z-index: 1; top: 3.4rem; left: 0; display: grid; gap: var(--s2); padding: var(--s3); background: var(--panel); border: 1px solid var(--line); border-radius: 0.4rem; animation: arrive 0.2s ease-out; }
 .menu-list > * { display: flex; align-items: center; justify-content: flex-start; gap: var(--s4); width: 9rem; padding: 0 var(--s4); font: inherit; font-size: var(--body); text-decoration: none; }
@@ -414,7 +432,7 @@ body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-i
 .storm-note { flex: none; font-size: var(--small); }
 /* A dismissed warning stays in view as one line. Pressing it brings the full warning back. */
 #storm-show { display: block; width: 100%; height: auto; padding: var(--s2) var(--s4); font: inherit; font-size: var(--body); font-weight: 600; line-height: 1.25; text-align: left; color: #fff; background: var(--storm); border-color: var(--storm); }
-.storm-mode #advice, .storm-mode #daily, .storm-mode #news { display: none; }
+.storm-mode #daily, .storm-mode #news { display: none; }
 
 @media (max-width: 760px) {
   :root { font-size: 16px; }

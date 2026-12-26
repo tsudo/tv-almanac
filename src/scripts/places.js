@@ -1,11 +1,11 @@
 // The Earth, space and station pictures for the main frame. rotation.js decides when one shows.
 // While one is up, the sidebar takes turns between a card about it and the usual weather and headlines.
 import { CITIES } from '../config/site.js';
-import { EARTH_PICTURES, SPACE_PICTURES } from '../config/pictures.js';
+import { EARTH_PICTURES, HOLIDAY_PICTURES, SPACE_PICTURES, WINTER_PICTURES } from '../config/pictures.js';
 import { daysBetween } from '../lib/almanac.js';
 import { groundPoint, groundTrack, inSunlight, nextPass, readOrbit } from '../lib/orbit.js';
 import { CENTER, PLACE, TIME_ZONE } from '../lib/place.js';
-import { auroraKp, auroraText, describePass, milesBetween, peakKp, photoDate, outlineOn, photoUrl, pictureFor, planetsText, position, readEvents, readLaunches, readQuakes, skyAt, solarStorm, whereOn } from '../lib/places.js';
+import { auroraKp, auroraText, describePass, milesBetween, hourlyPicture, peakKp, photoDate, outlineOn, photoUrl, pictureFor, planetsText, position, readEvents, readLaunches, readQuakes, seasonOf, skyAt, solarStorm, whereOn } from '../lib/places.js';
 import { planetsAt } from '../lib/planets.js';
 import { moonPhase, sunTimes } from '../lib/sky.js';
 import { alternate, remember } from '../lib/turns.js';
@@ -20,7 +20,8 @@ import { favored, isOn } from './settings.js';
 import { skySlides, skyTime } from './skycharts.js';
 import { caption, clear, load, put } from './slides.js';
 import { $, clock, dateParts, fullWeekday, getJson, hourOf, make, monthDay, saved, timeIn } from './util.js';
-import { recordSlide, weekSlide } from './weathercharts.js';
+import { santaFlying, santaSlide } from './santa.js';
+import { rainSlide, recordSlide, weekSlide } from './weathercharts.js';
 import { line, makeWorld, spot } from './world.js';
 
 const MINUTE = 60_000;
@@ -298,6 +299,12 @@ function eventCard(e) {
   };
 }
 
+/** A photo that changes every hour. The slide keeps its own id, so all of them share one turn. */
+function seasonal(id, list, now) {
+  const { id: file, ...picture } = hourlyPicture(list, now);
+  return { ...picture, id, src: `${BASE}pictures/${file}.jpg`, card: skyCard };
+}
+
 /** Every picture that can show now, in order. Earth, space and the station are each a switch in Settings. */
 function slides() {
   const now = Date.now();
@@ -322,16 +329,21 @@ function slides() {
     id: e.title, title: e.title, text: [`Satellite photo from ${day}.`, e.size && `${capital(e.size)}.`].filter(Boolean).join(' '), credit: 'NASA Worldview Snapshots', src: photoUrl(whereOn(e, date), EVENT_TEXT[e.kind].tall, date), card: () => eventCard(e),
   }));
   const [onEarth, inSpace] = [isOn('earth'), isOn('space')];
+  const season = isOn('winter') ? seasonOf(today) : {};
   const sky = (id) => isOn('sky') && (skySlides[id] ?? daySlides[id])(now);
   return [
+    isOn('santa') && santaSlide(now),
     isOn('hours') && hoursSlide(feeds.hourly.get(), now),
     isOn('hours') && weekSlide(feeds.week.get(), now),
     sky('path'),
     isOn('hours') && recordSlide(feeds.week.get(), climateToday(now), now),
+    isOn('hours') && rainSlide(climateToday(now)),
     onEarth && { id: 'world', title: 'What is happening', text: key.filter(Boolean).join(' ') || `Live reports are ${feeds.quakes.missing()}.`, credit: 'USGS and NASA EONET', element: earthMap.el, card: earthCard },
     onEarth && { id: 'disk', title: disk ? `Earth at ${clock(disk)}` : 'Earth from space', text: 'The whole planet from 22,236 miles up. City lights show on the night side.', credit: 'NOAA GOES-19', kind: 'disk', src: `${FULL_DISK}?t=${Math.floor((disk ?? now) / (10 * MINUTE))}`, card: skyCard },
+    season.holiday && seasonal('holiday', HOLIDAY_PICTURES, now),
     isOn('station') && stationSlide(),
     onEarth && photo,
+    season.winter && seasonal('winter', WINTER_PICTURES, now),
     isOn('cities') && citiesSlide(),
     isOn('sky') && { ...sky('stars'), card: skyCard },
     inSpace && { id: 'sun', title: 'The Sun today', text: 'In ultraviolet light. The bright loops are hot gas held by magnetic fields.', credit: 'NASA/SDO and the AIA science team', kind: 'whole', src: `${SUN}?t=${Math.floor(now / HOUR)}`, card: sunCard },
@@ -379,12 +391,13 @@ function startCard() {
   }, CARD_MS);
 }
 
-export const hasPictures = () => isOn('earth') || isOn('space') || isOn('cities') || isOn('sky') || (isOn('station') && orbitNow() !== null) || (isOn('hours') && feeds.hourly.get() !== null);
+export const hasPictures = () => isOn('earth') || isOn('space') || isOn('cities') || isOn('sky') || (isOn('winter') && seasonOf(dateParts(Date.now())).winter) || (isOn('santa') && santaSlide(Date.now()) !== null) || (isOn('station') && orbitNow() !== null) || (isOn('hours') && feeds.hourly.get() !== null);
 
 /** Loads the picture whose turn it is, skipping any that fail. Resolves to null when none loads. */
 export async function loadPicture() {
   const all = slides();
-  for (const id of alternate(all, favored(hourOf(Date.now())).slides, past)) {
+  const liked = isOn('santa') && santaFlying(Date.now()) ? ['santa'] : favored(hourOf(Date.now())).slides; // he gets every other chart
+  for (const id of alternate(all, liked, past)) {
     const slide = all.find((s) => s.id === id);
     past = remember(past, id); // even if it fails, so a broken one waits like the rest
     const el = await load(slide);
@@ -431,11 +444,11 @@ function refresh() {
       if (changed && shown) redraw();
     });
   }
-  if (shown && (['station', 'cities'].includes(shown.id) || Date.now() - drawn >= MINUTE)) redraw();
+  if (shown && (['station', 'cities', 'santa'].includes(shown.id) || Date.now() - drawn >= MINUTE)) redraw();
 }
 
 export function startPictures() {
-  if (!['hours', 'earth', 'space', 'station', 'cities', 'sky'].some(isOn)) return;
+  if (!['hours', 'earth', 'space', 'station', 'cities', 'sky', 'santa', 'winter'].some(isOn)) return;
   refresh();
   setInterval(refresh, DRAW_MS);
 }

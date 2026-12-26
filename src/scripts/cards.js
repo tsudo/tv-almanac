@@ -1,9 +1,11 @@
 // The cards that take turns with the headlines. Each returns a title, or null when it has nothing to show.
 import { SPORTS, TEAM } from '../config/site.js';
+import { CHRISTMAS } from '../config/christmas.js';
 import { WORDS, WORDS_START } from '../config/words.js';
 import { daysBetween, monthGrid, pickGames, seasonAt, yearProgress } from '../lib/almanac.js';
 import { CENTER, PLACE } from '../lib/place.js';
 import { readHistory, turnOf, wordOn } from '../lib/daily.js';
+import { seasonOf } from '../lib/places.js';
 import { moonPath, moonPhase, sunTimes } from '../lib/sky.js';
 import { api } from './api.js';
 import { isOn, settings } from './settings.js';
@@ -24,6 +26,7 @@ let games = null; // last good reply
 let climate = null;
 let history = null; // { date, events }
 let event = 0; // where the history card left off
+let tale = Math.floor(Date.now() / 3600_000); // the Christmas card starts somewhere new after a reload
 
 const sunToday = (now) => sunTimes(...dateParts(now), CENTER.lat, CENTER.lon);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -163,10 +166,21 @@ function drawWord(now) {
   return 'Word of the day';
 }
 
+/** A new fact or piece of lore each time the card comes up, during the holidays only. */
+function drawChristmas(now) {
+  if (!seasonOf(dateParts(now)).holiday) return null;
+  const [kind, name, text] = CHRISTMAS[tale % CHRISTMAS.length];
+  tale += 1;
+  $('christmas-name').textContent = name;
+  $('christmas-text').textContent = text;
+  return kind === 'lore' ? 'Christmas lore' : 'Christmas fact';
+}
+
 export const CARDS = [
   { id: 'sky', draw: drawSky, setting: 'cards' },
   { id: 'games', draw: drawGames, setting: 'sports' },
   { id: 'history', draw: drawHistory, fit: fitHistory, setting: 'history' },
+  { id: 'christmas', draw: drawChristmas, setting: 'christmas' },
   { id: 'season', draw: drawSeason, setting: 'cards' },
   { id: 'word', draw: drawWord, setting: 'word' },
   { id: 'month', draw: drawCalendar, setting: 'cards' },

@@ -9,6 +9,12 @@ const SQ_MILES_PER_SQ_NAUTICAL = 1.3243;
 /** Same picture all day, the next one tomorrow. `date` is [year, month, day]. */
 export const pictureFor = (list, [y, m, d]) => list[Math.floor(Date.UTC(y, m - 1, d) / DAY) % list.length];
 
+/** A new picture every hour. */
+export const hourlyPicture = (list, now) => list[Math.floor(now / 3600_000) % list.length];
+
+/** Which seasonal photos fit a date, [year, month, day]. Winter is the northern one. */
+export const seasonOf = ([, m, d]) => ({ winter: m === 12 || m <= 2, holiday: m === 12 || (m === 1 && d === 1) });
+
 /* ---------- Space ---------- */
 
 export const passHeight = ({ height }) => (height >= 55 ? 'high overhead' : height >= 35 ? 'about halfway up the sky' : 'low in the sky');

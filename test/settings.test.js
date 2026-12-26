@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceFor } from '../src/lib/advice.js';
+import { adviceFor, dayFact } from '../src/lib/advice.js';
 import { nightLook } from '../src/lib/night.js';
 import { difference } from '../src/lib/zones.js';
+import { CHRISTMAS } from '../src/config/christmas.js';
 import { WORDS } from '../src/config/words.js';
 import { readHistory, turnOf, wordOn } from '../src/lib/daily.js';
 import { isLink, readSettings, SETTINGS, writeSettings } from '../src/lib/settings.js';
@@ -63,6 +64,15 @@ test('each day has one word, and the list goes around', () => {
   assert.equal(wordOn(['a', 'b', 'c'], -1), 'c');
 });
 
+test('every Christmas item is labeled, listed once, and short enough for the card', () => {
+  assert.equal(new Set(CHRISTMAS.map(([, name]) => name)).size, CHRISTMAS.length);
+  for (const [kind, name, text, extra] of CHRISTMAS) {
+    assert.ok(['fact', 'lore'].includes(kind), name);
+    assert.ok(name.length <= 26 && text.length <= 150 && extra === undefined, `${name}: ${text.length}`);
+    if (kind === 'lore') assert.match(text, /\b(said|says|tale|legend)\b/, name); // a story never reads as fact
+  }
+});
+
 test('every word is complete, listed once, and short enough for the card', () => {
   assert.equal(new Set(WORDS.map((w) => w[0])).size, WORDS.length);
   for (const [word, kind, meaning, example, extra] of WORDS) {
@@ -82,25 +92,28 @@ const forecast = (at) => ({ properties: { periods: Array.from({ length: 48 }, (_
 const say = (at, hour = 7) => adviceFor(forecast(at), START + hour * HOUR, tools);
 const rain = (value, shortForecast = 'Rain') => ({ probabilityOfPrecipitation: { value }, shortForecast });
 
-test('advice names the hours that need an umbrella', () => {
-  assert.equal(say(() => ({})), 'No coat or umbrella needed');
-  assert.equal(say((i) => (i >= 15 && i < 24 ? rain(60) : {})), 'Umbrella after 15:00');
-  assert.equal(say((i) => (i < 9 ? rain(60) : {})), 'Umbrella until 09:00');
-  assert.equal(say((i) => (i === 12 ? rain(80, 'Thunderstorms') : {})), 'Umbrella 12:00 to 13:00, storms possible');
-  assert.equal(say(() => rain(40)), 'No coat or umbrella needed');
+test('the day line names the wet hours', () => {
+  assert.equal(say(() => ({})), 'Mild, dry');
+  assert.equal(say((i) => (i >= 15 && i < 24 ? rain(60) : {})), 'Rain likely after 15:00');
+  assert.equal(say((i) => (i < 9 ? rain(60) : {})), 'Rain likely until 09:00');
+  assert.equal(say((i) => (i === 12 ? rain(80, 'Thunderstorms') : {})), 'Rain and storms 12:00 to 13:00');
+  assert.equal(say(() => rain(40)), 'Mild, chance of rain');
+  assert.equal(say(() => ({ temperature: 55, ...rain(25, 'Chance Snow') })), 'Cool, chance of snow or ice');
 });
 
-test('advice covers cold, ice, heat and wind', () => {
-  assert.equal(say(() => ({ temperature: 55 })), 'Light jacket');
-  assert.equal(say(() => ({ temperature: 28, windSpeed: '15 to 25 mph' })), 'Heavy coat, windy');
-  assert.equal(say((i) => ({ temperature: i < 16 ? 58 : 45 })), 'Coat after 16:00');
-  assert.equal(say(() => ({ temperature: 30, ...rain(30, 'Light Snow') })), 'Snow or ice possible all day, heavy coat');
-  assert.equal(say(() => ({ temperature: 97 })), 'Hot, up to 97°');
+test('the day line covers cold, ice, heat and wind, and stays short', () => {
+  assert.equal(say(() => ({ temperature: 55 })), 'Cool, dry');
+  assert.equal(say(() => ({ temperature: 28, windSpeed: '15 to 25 mph' })), 'Below freezing all day, windy');
+  assert.equal(say((i) => ({ temperature: i < 16 ? 58 : 45 })), 'Cold after 16:00, dry');
+  assert.equal(say(() => ({ temperature: 30, ...rain(30, 'Light Snow') })), 'Snow or ice possible all day');
+  assert.equal(say(() => ({ temperature: 97 })), 'Hot, up to 97°, dry');
+  assert.equal(say((i) => ({ temperature: i > 10 && i < 16 ? 60 : 40 })), 'Cold early and late, dry');
+  assert.equal(say((i) => ({ temperature: i > 12 ? 84 : 58 })), 'Cool, then warm, dry');
 });
 
-test('from 20:00 the advice is about tomorrow, and rain after bedtime is left out', () => {
-  assert.equal(say((i) => (i >= 24 ? { temperature: 45 } : {}), 20), 'Tomorrow: coat');
-  assert.equal(say((i) => (i === 23 ? rain(90) : {})), 'No coat or umbrella needed');
+test('from 20:00 the line is about tomorrow, and rain after bedtime is left out', () => {
+  assert.equal(say((i) => (i >= 24 ? { temperature: 45 } : {}), 20), 'Tomorrow: cold all day, dry');
+  assert.equal(say((i) => (i === 23 ? rain(90) : {})), 'Mild, dry');
   assert.equal(adviceFor(null, START, tools), '');
 });
 
@@ -113,4 +126,10 @@ test('the overnight clock waits for a quiet spell and leaves Zen alone', () => {
   assert.equal(at({ choice: 'off' }), 'off');
   assert.equal(at({ hour: 6 }), 'off');
   assert.equal(at({ hour: 5 }), 'clock');
+});
+
+test('the day line splits into a label and a value', () => {
+  assert.deepEqual(dayFact('Cold until 10:00, dry'), ['Today', 'Cold until 10:00, dry']);
+  assert.deepEqual(dayFact('Tomorrow: cold all day, dry'), ['Tomorrow', 'Cold all day, dry']);
+  assert.equal(dayFact(''), null);
 });

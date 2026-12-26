@@ -7,6 +7,7 @@ import { $, clock, dateParts, every, getJson, make, show, weekday } from './util
 const IEM = 'https://mesonet.agron.iastate.edu';
 const SPC = 'https://www.spc.noaa.gov/products/outlook';
 const NDFD = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer';
+const RAINFALL = 'https://mapservices.weather.noaa.gov/raster/rest/services/obs/rfc_qpe/MapServer';
 const FEEDS_MS = 10 * 60_000;
 const SATELLITE_LATE_MS = 45 * 60_000;
 const HOUR = 3600_000;
@@ -57,6 +58,28 @@ const radar = {
     drawKey([['#10c416', 'Light'], ['#ffbb00', 'Moderate'], ['#bf0000', 'Heavy']]);
   },
 };
+
+/** A NOAA map of rain over a longer time, updated once a day. `layer` is its number in the RAINFALL service. */
+const rainfall = (layer, title, key, describe) => ({
+  title: () => title,
+  ready: () => true,
+  region: true,
+  draw: async (stale) => {
+    drawRaster([`${RAINFALL}/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&format=png32&transparent=true&f=image&layers=show:${layer}&t=${Math.floor(Date.now() / (6 * HOUR))}`], 512, 0.5);
+    drawKey(key);
+    show('layer-note', '');
+    try {
+      const { lon, lat } = CENTER;
+      const reply = await getJson(`${RAINFALL}/identify?geometry=${lon},${lat}&geometryType=esriGeometryPoint&sr=4326&layers=all:${layer}&tolerance=1&mapExtent=${lon - 1},${lat - 1},${lon + 1},${lat + 1}&imageDisplay=400,400,96&returnGeometry=false&f=json`);
+      const value = Number.parseFloat(reply.results?.[0]?.attributes?.['Service Pixel Value']);
+      if (!(value >= 0)) throw new TypeError('no rainfall for this place');
+      if (!stale()) show('layer-note', `${PLACE.name}: ${describe(value)}`);
+    } catch (err) {
+      console.warn('rainfall detail failed', err.message);
+      if (!stale()) show('layer-note', `${PLACE.name}: amount unavailable`, true);
+    }
+  },
+});
 
 const VIEWS = {
   radar: { ...radar, title: () => 'Radar' },
@@ -123,6 +146,8 @@ const VIEWS = {
       drawKey([['#003cff', '0.1'], ['#00fe9c', '0.5'], ['#60fe00', '1'], ['#fed200', '2'], ['#fe0000', '4']]);
     },
   },
+  rainMonth: rainfall(68, 'Rain, past 30 days', [['#00a110', '1 in'], ['#fafa00', '2'], ['#fa9600', '4'], ['#b00000', '6'], ['#fa00fa', '10']], (n) => `${n.toFixed(1)} inches`),
+  rainYear: rainfall(247, 'Rain, past year against normal', [['#fa9600', '25%'], ['#ffd966', '50%'], ['#fafa00', '75%'], ['#dcdcdc', 'Normal'], ['#00fa14', '110%'], ['#14c8fa', '150%']], (n) => `${Math.round(n)}% of normal`),
   temperature: {
     title: () => 'Temperature forecast',
     ready: () => true,

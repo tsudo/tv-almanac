@@ -1,19 +1,21 @@
 import { CENTER, PLACE } from '../lib/place.js';
 import { daysBetween } from '../lib/almanac.js';
-import { adviceFor } from '../lib/advice.js';
-import { currentConditions, dailyForecast, dismissal, forecastPeriods, hourSteps, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
+import { adviceFor, dayFact } from '../lib/advice.js';
+import { currentConditions, currentFacts, dailyForecast, dismissal, factTurns, forecastPeriods, hourSteps, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
 import { sunTimes } from '../lib/sky.js';
 import { hourlyForecast, weekForecast } from './hourly.js';
 import { showStorm } from './map.js';
 import { rotationStorm } from './rotation.js';
 import { isOn, settings } from './settings.js';
 import { zenStorm } from './zen.js';
-import { $, clock, dateParts, every, getJson, hourOf, make, saved, show, weekday } from './util.js';
+import { $, clock, dateParts, every, getJson, hourOf, make, saved, weekday } from './util.js';
 
 const ALERTS_MS = 60_000;
 const ALERTS_MAX_AGE_MS = 3 * 60_000;
 const WEATHER_MS = 15 * 60_000;
-const ROW_MS = 20_000; // days, then hours, below the advice line
+const ROW_MS = 20_000; // days, then hours, below the current weather
+const FACT_MS = 10_000; // each turn beside the temperature
+const LONG = 23; // characters; more than this takes smaller type to stay on two lines
 const HOURLY_MS = 10 * 60_000; // a copy this new is not loaded again
 const FORECAST_MAX_AGE_MS = 2 * 3600_000;
 
@@ -76,7 +78,35 @@ function drawForecast() {
 
   // By day: today's high and tonight's low. After sunset only the low is left.
   const [first, second] = periods;
-  $('range').textContent = !first ? '' : first.day ? `High ${first.temp}°  Low ${second?.temp ?? '?'}°` : `Low ${first.temp}°`;
+  range = !first ? null : first.day ? { high: first.temp, low: second?.temp } : { low: first.temp };
+}
+
+let range = null; // { high, low }
+let current = null; // last reading, or null when the load failed
+let faulty = false; // the last load of current weather failed
+let day = null; // the day in a line, as a fact
+let notices = { alerts: [], urgent: false };
+let factAt = 0;
+
+function drawFact() {
+  const old = current && Date.now() - current.at > 70 * 60_000; // the airport normally reports at least hourly
+  const readings = current ? currentFacts(current, range, old ? clock(current.at) : '') : faulty ? [['Current weather', 'Unavailable', 'bad']] : [];
+  const facts = factTurns({ readings, day, ...notices, zen: document.body.classList.contains('zen-mode') });
+  if (!facts.length) return;
+  const [label, value, kind = ''] = facts[factAt % facts.length];
+  const [was, text] = $('fact').children;
+  if (text && was.textContent === label && text.textContent === value) return; // no fade when nothing changed
+  const shown = make('p', value.length > LONG ? 'long' : '', value);
+  shown.id = 'now-text';
+  $('fact').className = kind;
+  $('fact').replaceChildren(make('p', 'label', label), shown);
+}
+
+/** The next turn. Zen has only one, unless there are several alerts. A warning keeps the turns going. */
+function turnFact() {
+  if (document.hidden || document.body.classList.contains('asleep')) return;
+  factAt += 1;
+  drawFact();
 }
 
 async function loadForecast() {
@@ -96,7 +126,8 @@ async function loadForecast() {
 function drawAdvice() {
   const now = Date.now();
   const body = now - hourly.at < FORECAST_MAX_AGE_MS ? hourly.body : null;
-  $('advice').textContent = adviceFor(body, now, { hourOf, dayOf: (t) => dateParts(t).join('-'), clock });
+  day = dayFact(adviceFor(body, now, { hourOf, dayOf: (t) => dateParts(t).join('-'), clock }));
+  drawFact();
 }
 
 async function loadHourly() {
@@ -119,16 +150,17 @@ async function loadConditions() {
     const today = sunTimes(...dateParts(Date.now()), CENTER.lat, CENTER.lon);
     const isDay = Date.now() > today.rise && Date.now() < today.set;
     $('now-icon').replaceChildren(symbol(skyIcon(now.text, isDay)));
-    const old = Date.now() - now.at > 70 * 60_000; // the airport normally reports at least hourly
-    show('now-text', now.text);
-    $('wind').textContent = [now.wind, old && `at ${clock(now.at)}`].filter(Boolean).join(', ');
+    current = now;
+    faulty = false;
+    drawFact();
     return true;
   } catch (err) {
     console.warn('conditions failed', err.message);
+    current = null;
     $('temp').textContent = '';
-    $('wind').textContent = '';
     $('now-icon').replaceChildren();
-    show('now-text', 'Current weather unavailable', true);
+    faulty = true;
+    drawFact();
     return false;
   }
 }
@@ -194,7 +226,16 @@ function drawAlerts() {
     : !last ? 'Checking alerts'
       : other.length ? [...new Set(other.map((a) => a.event))].join(', ')
         : storm.length ? 'No other alerts' : `No alerts for ${PLACE.alertArea}`;
-  if (status.textContent !== text) status.textContent = text;
+  if (status.textContent !== text) status.textContent = text; // read out by screen readers and used by the overnight clock
+
+  const alerts = failed ? [['Alerts', 'Unavailable. Check another source.', 'bad']]
+    : other.length ? [...new Set(other.map((a) => a.event))].map((event) => ['Alert', event, 'alert'])
+      : last && !storm.length ? [['Alerts', `None for ${PLACE.alertArea}`]] : [];
+  const next = { alerts, urgent: failed || other.length > 0 };
+  if (JSON.stringify(next) === JSON.stringify(notices)) return;
+  notices = next;
+  if (next.urgent) factAt = 0; // news goes first
+  drawFact();
 }
 
 async function loadAlerts() {
@@ -214,6 +255,7 @@ async function loadAlerts() {
 export function startWeather() {
   every(WEATHER_MS, loadForecast);
   every(WEATHER_MS, loadConditions);
+  setInterval(turnFact, FACT_MS);
   if (isOn('advice') || settings.row === 'both') every(WEATHER_MS, loadHourly);
   if (settings.row === 'both') setInterval(turnRow, ROW_MS);
   const check = every(ALERTS_MS, loadAlerts);

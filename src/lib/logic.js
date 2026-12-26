@@ -82,14 +82,37 @@ export function currentConditions(body, now) {
     .map((f) => f.properties)
     .find((o) => typeof o?.temperature?.value === 'number' && now - Date.parse(o.timestamp) < 2 * 3600_000);
   if (!p) return null;
-  const mph = typeof p.windSpeed?.value === 'number' ? Math.round(p.windSpeed.value * 0.621371) : null;
+  const read = (field, convert) => (typeof p[field]?.value === 'number' ? Math.round(convert(p[field].value)) : null);
+  const toF = (c) => (c * 9) / 5 + 32;
+  const toMph = (kmh) => kmh * 0.621371;
+  const mph = read('windSpeed', toMph);
   const from = typeof p.windDirection?.value === 'number' ? `${COMPASS[Math.round(p.windDirection.value / 45) % 8]} ` : '';
   return {
-    temp: Math.round((p.temperature.value * 9) / 5 + 32),
+    temp: read('temperature', toF),
+    feels: read('windChill', toF) ?? read('heatIndex', toF), // the station sends one, or neither in mild weather
+    gust: read('windGust', toMph),
+    humidity: read('relativeHumidity', (n) => n),
     text: p.textDescription ?? '',
     wind: mph === null ? '' : mph === 0 ? 'Calm' : `${from}${mph} mph`,
     at: Date.parse(p.timestamp),
   };
+}
+
+/**
+ * What takes turns beside the temperature, as [label, value]. A reading the station left out, or one that adds nothing, gets no turn.
+ * `range` is today's { high, low } from the forecast, with no high after sunset, or null. `asOf` is the time of an old reading, or ''.
+ */
+export function currentFacts(now, range, asOf) {
+  const label = (name) => (asOf ? `${name} at ${asOf}` : name);
+  const degrees = (n) => (Number.isFinite(n) ? `${n}°` : '?');
+  return [
+    now.text && [asOf ? `At ${asOf}` : 'Now', now.text],
+    now.feels !== null && now.feels !== now.temp && [label('Feels like'), degrees(now.feels)],
+    now.wind && [label('Wind'), now.wind],
+    now.gust && [label('Gusts'), `${now.gust} mph`],
+    range && (range.high === undefined ? ['Tonight’s low', degrees(range.low)] : ['High and low', `${degrees(range.high)} / ${degrees(range.low)}`]),
+    now.humidity !== null && [label('Humidity'), `${now.humidity}%`],
+  ].filter(Boolean);
 }
 
 /** Pick a weather symbol from the wording NWS uses in forecasts and observations. */
@@ -135,3 +158,16 @@ export function dailyForecast(periods) {
 export const hourSteps = (periods, { first = 1, every = 3, count = 3 } = {}) => Array.from({ length: count }, (_, i) => periods.slice(first + i * every, first + (i + 1) * every))
   .filter((part) => part.length)
   .map((part) => ({ ...part[0], rain: Math.max(...part.map((p) => p.rain)) }));
+
+/**
+ * What takes turns beside the temperature, in order. An active alert or a failed check (`urgent`) gets every other turn,
+ * starting with the first. "No alerts" gets one turn a round. Zen shows only the alerts, or the day in a line.
+ * @param {{ readings: string[][], day: string[] | null, alerts: string[][], urgent: boolean, zen: boolean }} parts [label, value, kind]
+ */
+export function factTurns({ readings, day, alerts, urgent, zen }) {
+  if (zen) return urgent ? alerts : [day ?? readings[0]].filter(Boolean);
+  const usual = [...readings.slice(0, 1), ...(day ? [day] : []), ...readings.slice(1)];
+  if (!urgent) return [...usual, ...alerts];
+  if (!usual.length) return alerts;
+  return Array.from({ length: Math.max(usual.length, alerts.length) }, (_, i) => [alerts[i % alerts.length], usual[i % usual.length]]).flat();
+}

@@ -1,4 +1,4 @@
-// One picture a day for the Space and Earth views, in this order, from public/pictures.
+// From public/pictures, in this order: one a day for the Space and Earth views, one an hour for winter and the holidays.
 // Screens keep each file for good, so a replacement photo needs a new name.
 // NASA material is free to reuse with credit. Check the credit line on images.nasa.gov before adding one.
 
@@ -31,4 +31,31 @@ export const EARTH_PICTURES = [
   { id: 'aurora', title: 'Aurora from above', text: 'The space station passing over a green aurora at night, August 2014.', credit: 'NASA/Alex Gerst' },
   { id: 'galapagos', title: 'The Galapagos Islands', text: 'Volcanic islands about 600 miles west of Ecuador.', credit: 'NASA/GSFC/LaRC/JPL, MISR Team' },
   { id: 'namibia', title: 'Waves in the clouds', text: 'Ripples in the air shape the clouds off Angola and Namibia. June 2016.', credit: 'NASA' },
+];
+
+/* Seasonal photos are public domain or CC0, from Wikimedia Commons. The credit is a courtesy. */
+
+/** December to February. */
+export const WINTER_PICTURES = [
+  { id: 'winter-bison', title: 'Bison in a snowstorm', text: 'A lone bull on a road in Yellowstone National Park, March 2018.', credit: 'NPS/Jacob W. Frank' },
+  { id: 'winter-hyatt-lake', title: 'Hyatt Lake, Oregon', text: 'A campground under about four feet of snow.', credit: 'Bureau of Land Management' },
+  { id: 'winter-cardinal', title: 'Northern cardinal', text: 'Cardinals stay all winter, so red against snow is a common sight in the eastern states.', credit: 'Nathan Rathbun/USFWS' },
+  { id: 'winter-bryce', title: 'Bryce Canyon, Utah', text: 'Snow on the red rock spires.', credit: 'Pedro Lastra' },
+  { id: 'winter-boardwalk', title: 'Rime ice at Mammoth Hot Springs', text: 'Steam from the springs freezes onto the trees in Yellowstone.', credit: 'NPS/Jim Peaco' },
+  { id: 'winter-fox', title: 'Red fox, Lamar Valley', text: 'In Yellowstone, December 2006.', credit: 'NPS/Jim Peaco' },
+  { id: 'winter-mt-hood', title: 'Mount Hood National Forest', text: 'Snow-covered trees in Oregon.', credit: 'U.S. Forest Service' },
+  { id: 'winter-owl', title: 'Snowy owl, Minnesota', text: 'Snowy owls nest in the Arctic, and some fly south for the winter.', credit: 'Courtney Celley/USFWS' },
+  { id: 'winter-lake-louise', title: 'Near Lake Louise, Canada', text: 'A creek winds between snowbanks in Banff National Park.', credit: 'Rschroeder1985' },
+  { id: 'winter-geyser-bison', title: 'Bison in the Lower Geyser Basin', text: 'Steam rises from the hot ground behind them in Yellowstone.', credit: 'NPS/Jacob W. Frank' },
+  { id: 'winter-forest', title: 'Winter forest', text: 'Bare trees coated in ice and snow.', credit: 'Jean Beaufort' },
+];
+
+/** December 1 to January 1. */
+export const HOLIDAY_PICTURES = [
+  { id: 'holiday-nutcrackers', title: 'Nutcrackers in Dresden', text: 'On a stall at a Christmas market in Germany, 2016.', credit: 'Hjnitschke' },
+  { id: 'holiday-college-walk', title: 'College Walk, New York', text: 'Trees wrapped in lights at Columbia University.', credit: 'Jim.henderson' },
+  { id: 'holiday-wreaths', title: 'Wreaths at the White House', text: 'On the gates in December 2013.', credit: 'James DeMers' },
+  { id: 'holiday-berlin', title: 'Christmas market, Berlin', text: 'A Ferris wheel lights up the city center, December 2025.', credit: 'Leonhard Lenz' },
+  { id: 'holiday-ornaments', title: 'Ornaments in Dresden', text: 'Painted hearts and Santas at a Christmas market, 2016.', credit: 'Hjnitschke' },
+  { id: 'holiday-sweets', title: 'Sweet stall in Dresden', text: 'Gingerbread hearts and candy at a Christmas market, 2016.', credit: 'Hjnitschke' },
 ];

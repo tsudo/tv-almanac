@@ -6,6 +6,7 @@ The MIT License covers the code. These parts have their own terms.
 | --- | --- | --- |
 | `src/config/stars.js` | [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn | BSD 3-Clause, below |
 | `public/pictures` | NASA and ESA/Hubble. The credit for each is in `src/config/pictures.js` and shown under the picture | [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for ESA/Hubble. Keep the credits |
+| `public/pictures/winter-*` and `holiday-*` | [Wikimedia Commons](https://commons.wikimedia.org/). The credit for each is in `src/config/pictures.js` | Public domain or [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `public/zips` | [Census Bureau Gazetteer Files, 2025](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), rounded | Public domain |
 | Today in history, loaded live | [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Map, loaded live | [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), [OpenStreetMap](https://www.openstreetmap.org/copyright) | Keep the credit on the map |

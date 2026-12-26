@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthGrid, pickGames, seasonAt, yearProgress } from '../src/lib/almanac.js';
-import { loadClimate } from '../src/worker/climate.js';
+import { loadClimate, loadRain } from '../src/worker/climate.js';
 import { loadGames, parseSchedule } from '../src/worker/games.js';
 
 const near = (actual, iso, minutes) => assert.ok(Math.abs(actual - Date.parse(iso)) < minutes * 60_000, `${new Date(actual).toISOString()} vs ${iso}`);
@@ -70,7 +70,23 @@ test('climate uses the Central date and refuses an incomplete reply', async () =
     ? { smry: [[['72', '1988-12-22']], [['2', '1989-12-22']]] }
     : { data: [['2026-12-22', '51', '32']] });
   assert.deepEqual(await loadClimate(async (u) => reply(u), Date.parse('2026-12-23T03:00:00Z'), 'LITthr'), {
-    ok: true, date: '2026-12-22', high: 51, low: 32, recordHigh: { temp: 72, year: 1988 }, recordLow: { temp: 2, year: 1989 },
+    ok: true, date: '2026-12-22', high: 51, low: 32, recordHigh: { temp: 72, year: 1988 }, recordLow: { temp: 2, year: 1989 }, rain: null, // no totals in this reply, and the rest still counts
   });
   assert.equal((await loadClimate(async () => Response.json({ data: [['2026-12-22', 'M', 'M']], smry: [] }), undefined, 'LITthr')).ok, false);
+});
+
+test('rain totals run through yesterday, and the month in progress is compared to date', async () => {
+  console.warn = () => {};
+  const asked = [];
+  const months = Array.from({ length: 12 }, (_, i) => [`2026-${String(i + 1).padStart(2, '0')}`, i === 11 ? 'M' : i === 8 ? 'T' : '2.50', '4.00']);
+  const reply = async (url) => {
+    const params = JSON.parse(decodeURIComponent(url.split('params=')[1]));
+    asked.push(params.sdate);
+    return Response.json({ data: params.elems.length === 2 ? months : [['2026-12-23', '8.23', '3.85', '36.56', '49.19']] });
+  };
+  const rain = await loadRain(reply, Date.parse('2026-12-24T18:00:00Z'), 'LITthr');
+  assert.deepEqual(asked, ['2026-01', '2026-12-23']);
+  assert.deepEqual([rain.months[11], rain.months[8].total, rain.year], [{ month: '2026-12', total: 8.23, normal: 3.85 }, 0, { total: 36.56, normal: 49.19 }]);
+  assert.equal(await loadRain(async () => Response.json({ data: [] }), Date.now(), 'X'), null);
+  assert.equal(await loadRain(async () => new Response('', { status: 500 }), Date.now(), 'X'), null);
 });
