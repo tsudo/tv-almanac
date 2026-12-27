@@ -206,6 +206,26 @@ describe('the built page', { concurrency: 1 }, () => {
     });
   }
 
+  for (const [width, height] of [[320, 568], [375, 812], [760, 1024], [844, 390], [1536, 856]]) {
+    test(`Zen keeps its clock and weather on a ${width} by ${height} screen`, { timeout: 120_000 }, async () => {
+      const { page } = await open({ viewport: { width, height } });
+      await page.clock.setFixedTime(new Date(new Date().setHours(22, 58, 58))); // as wide as the clock gets
+      await page.goto(`${ORIGIN}${base}`);
+      await mapShown(page);
+      await page.locator('#zen-button').click();
+      await page.locator('aside').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+      const cut = await page.evaluate(() => [...document.querySelectorAll('#clock-time, #clock-seconds, #date, #now-icon, #temp, #fact, #daily li')].flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const { left, right, top, bottom, width: wide } = range.getBoundingClientRect(); // the text, not the box it is in
+        const out = wide && (left < 0 || right > innerWidth || top < 0 || bottom > innerHeight);
+        return out ? [`${el.id || 'forecast'} ${Math.round(left)} to ${Math.round(right)}, ${Math.round(top)} to ${Math.round(bottom)}`] : [];
+      }));
+      assert.deepEqual(cut, []);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zen-${width}.png` });
+    });
+  }
+
   /** Opens the page and stops its clock, so a slow computer cannot add time that a test did not ask for. */
   async function start(page) {
     const now = Date.now();

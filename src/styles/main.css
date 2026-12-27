@@ -450,5 +450,12 @@ body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-i
   .strip { flex-wrap: wrap; }
   aside { border-left: 0; }
   #headlines { flex-flow: column; }
+  /* The large clocks are sized for a TV. Here they follow the width of the phone. */
+  .zen-mode #clock, .zen-cover #clock, #night-clock { font-size: 25vw; }
+  .zen-mode #clock-seconds, .zen-cover #clock-seconds { margin-left: 2vw; font-size: 7.5vw; }
+  .zen-cover .weather { width: 100%; }
+  .zen-cover #daily { flex-wrap: wrap; gap: var(--s4); }
+  .zen-cover #daily li { flex: 1 0 auto; }
+  .zen-cover .weather .now { gap: var(--s4); padding-left: var(--s4); padding-right: var(--s4); }
 }
 
