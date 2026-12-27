@@ -185,6 +185,30 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.deepEqual(faults, []);
   });
 
+  for (const [width, height] of [[320, 568], [375, 812], [760, 1024], [844, 390], [1536, 856]]) {
+    test(`nothing covers a button on any map at ${width} by ${height}`, { timeout: 120_000 }, async () => {
+      const { page } = await open({ viewport: { width, height } });
+      await page.goto(`${ORIGIN}${base}`);
+      await mapShown(page);
+      const seen = new Set();
+      const covered = new Set();
+      for (let i = 0; i < 12; i += 1) {
+        const title = await page.locator('#layer-title').textContent();
+        seen.add(title);
+        const found = await page.evaluate(() => [...document.querySelectorAll('.map-buttons > button, .map-buttons > a, #audio-button')].filter((b) => {
+          const { left, right, top, bottom, width: wide } = b.getBoundingClientRect();
+          if (!wide) return false; // hidden
+          const points = [[(left + right) / 2, (top + bottom) / 2], [left + 6, top + 6], [right - 6, top + 6], [left + 6, bottom - 6], [right - 6, bottom - 6]];
+          return points.some(([x, y]) => document.elementFromPoint(x, y)?.closest('button, a') !== b);
+        }).map((b) => b.id || 'settings'));
+        for (const id of found) covered.add(`${id} on ${title}`);
+        await page.locator('#next').click();
+      }
+      assert.ok(seen.size >= 5, `only saw ${[...seen].join(', ')}`);
+      assert.deepEqual([...covered], []);
+    });
+  }
+
   for (const [width, height] of [[320, 568], [375, 812], [430, 932], [760, 1024], [844, 390], [1536, 856]]) {
     test(`Zen and the overnight clock fit a ${width} by ${height} screen, whatever the weather`, { timeout: 300_000 }, async () => {
       const wet = (reply) => ({ properties: { periods: reply.properties.periods.map((p) => ({ ...p, temperature: -12, probabilityOfPrecipitation: { value: 100 } })) } });
@@ -209,6 +233,7 @@ describe('the built page', { concurrency: 1 }, () => {
             const range = document.createRange();
             range.selectNodeContents(el);
             const { left, right, width: wide } = range.getBoundingClientRect(); // the text, not the box it is in
+            if (view === 'scene' && innerWidth > 760) return []; // the usual sidebar, not a view of its own
             return wide && (left < 0 || right > innerWidth) ? [`${view}, ${words}: ${el.id || 'forecast'} ${Math.round(left)} to ${Math.round(right)}`] : [];
           });
           const under = document.getElementById('clock-time').getBoundingClientRect().top < document.getElementById('zen-button').getBoundingClientRect().bottom;

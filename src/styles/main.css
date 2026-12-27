@@ -458,8 +458,8 @@ body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-i
   .zen-cover aside { justify-content: flex-start; padding-top: 4.4rem; overflow-y: auto; } /* starts below the buttons */
   .zen-cover header { margin-top: auto; }
   .zen-cover .weather { width: 100%; margin-bottom: auto; }
-  .zen-cover .weather .now { flex-wrap: wrap; gap: var(--s4); }
-  .zen-cover #fact { flex: 0 1 auto; max-width: 100%; }
-  #night-clock { font-size: 17vw; } /* fits at the furthest right it moves to */
+  .zen-mode .weather .now { flex-wrap: wrap; gap: var(--s4); }
+  .zen-mode #fact { flex: 0 1 auto; max-width: 100%; }
+  #night-clock { font-size: 14.5vw; } /* fits at the furthest right it moves to */
 }
 
