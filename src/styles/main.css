@@ -450,12 +450,16 @@ body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-i
   .strip { flex-wrap: wrap; }
   aside { border-left: 0; }
   #headlines { flex-flow: column; }
-  /* The large clocks are sized for a TV. Here they follow the width of the phone. */
-  .zen-mode #clock, .zen-cover #clock, #night-clock { font-size: 25vw; }
+  #daily { flex-wrap: wrap; gap: var(--s4); }
+  #daily li { flex: 1 0 auto; }
+  /* The large clocks are sized for a TV. Here they follow the width of the phone, and what does not fit wraps or scrolls. */
+  .zen-mode #clock, .zen-cover #clock { font-size: 25vw; }
   .zen-mode #clock-seconds, .zen-cover #clock-seconds { margin-left: 2vw; font-size: 7.5vw; }
-  .zen-cover .weather { width: 100%; }
-  .zen-cover #daily { flex-wrap: wrap; gap: var(--s4); }
-  .zen-cover #daily li { flex: 1 0 auto; }
-  .zen-cover .weather .now { gap: var(--s4); padding-left: var(--s4); padding-right: var(--s4); }
+  .zen-cover aside { justify-content: flex-start; padding-top: 4.4rem; overflow-y: auto; } /* starts below the buttons */
+  .zen-cover header { margin-top: auto; }
+  .zen-cover .weather { width: 100%; margin-bottom: auto; }
+  .zen-cover .weather .now { flex-wrap: wrap; gap: var(--s4); }
+  .zen-cover #fact { flex: 0 1 auto; max-width: 100%; }
+  #night-clock { font-size: 17vw; } /* fits at the furthest right it moves to */
 }
 

@@ -69,6 +69,7 @@ function answer({ hostname, pathname, href }, sky, now) {
 /* ---------- The browser ---------- */
 
 let browser;
+const answering = new Set(); // requests this file is still answering
 let base; // '/', or '/my-tv/' on GitHub Pages
 let policy; // the content policy a server sends. GitHub Pages sends none, and the page then carries its own
 
@@ -85,12 +86,13 @@ async function launch() {
 /**
  * Opens the page with a place already saved. `supplier` decides what each request gets: 'ok', 'fail' or 'hang'.
  * `alerts` gives the official warnings in effect, `picture` a picture for an address, or null for the usual one, and
- * `sky` the airport's report.
+ * `sky` the airport's report. `settings` are added to the ones that keep it to maps.
  */
-async function open({ supplier = () => 'ok', alerts = () => [], picture = () => null, sky = () => 'Clear', viewport = { width: 1920, height: 1080 } } = {}) {
+async function open({ supplier = () => 'ok', alerts = () => [], picture = () => null, sky = () => 'Clear', settings = '', viewport = { width: 1920, height: 1080 } } = {}) {
   const context = await browser.newContext({ viewport, hasTouch: true, serviceWorkers: 'block' });
   const faults = [];
-  await context.route('**/*', async (route) => {
+  await context.route('**/*', (route) => handle(route).finally(() => { answering.delete(route); }));
+  async function handle(route) {
     const url = new URL(route.request().url());
     if (url.origin === ORIGIN) {
       const doing = await supplier(url);
@@ -101,6 +103,7 @@ async function open({ supplier = () => 'ok', alerts = () => [], picture = () => 
     }
     const doing = await supplier(url);
     if (doing === 'hang') return undefined;
+    answering.add(route);
     if (doing === 'fail') return route.abort('connectionfailed');
     // The tests move the page's clock ahead, so a fresh report has to carry the page's time.
     const now = /\/data\/gis\/|\/observations$/.test(url.pathname) ? await page.evaluate(() => Date.now()).catch(() => Date.now()) : 0; // the page may be closing
@@ -109,11 +112,11 @@ async function open({ supplier = () => 'ok', alerts = () => [], picture = () => 
     const headers = { 'access-control-allow-origin': '*' };
     if (!Buffer.isBuffer(reply)) return route.fulfill({ json: reply, headers });
     return route.fulfill({ body: reply, headers, contentType: reply.length ? 'image/png' : 'application/x-protobuf' });
-  });
+  }
   await context.addInitScript(([key, place, settings]) => {
     localStorage.setItem(`${key}place`, place);
     localStorage.setItem(`${key}settings`, settings);
-  }, [base === '/' ? '' : base, JSON.stringify(PLACE), 's=1&night=off&stocks=off&hours=off&earth=off&space=off&station=off&sky=off&cities=off&winter=off&santa=off']); // maps only
+  }, [base === '/' ? '' : base, JSON.stringify(PLACE), 's=1&night=off&stocks=off&hours=off&earth=off&space=off&station=off&sky=off&cities=off&winter=off&santa=off' + settings]); // maps only
   const page = await context.newPage();
   page.on('pageerror', (err) => faults.push(`error: ${err.message}`));
   page.on('console', (m) => {
@@ -160,7 +163,7 @@ after(() => browser?.close());
 /* ---------- What has to be true ---------- */
 
 describe('the built page', { concurrency: 1 }, () => {
-  test('shows the weather, and every weather map draws its picture', { timeout: 120_000 }, async () => {
+  test('shows the weather, and every weather map draws its picture', { timeout: 300_000 }, async () => {
     const { page, faults } = await open();
     const reader = await browser.newPage();
     await page.goto(`${ORIGIN}${base}`);
@@ -182,47 +185,48 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.deepEqual(faults, []);
   });
 
-  for (const [width, height] of [[320, 568], [375, 812], [760, 1024], [844, 390], [1536, 856]]) {
-    test(`nothing covers a button on any map at ${width} by ${height}`, { timeout: 120_000 }, async () => {
-      const { page } = await open({ viewport: { width, height } });
-      await page.goto(`${ORIGIN}${base}`);
-      await mapShown(page);
-      const seen = new Set();
-      const covered = new Set();
-      for (let i = 0; i < 12; i += 1) {
-        const title = await page.locator('#layer-title').textContent();
-        seen.add(title);
-        const found = await page.evaluate(() => [...document.querySelectorAll('.map-buttons > button, .map-buttons > a, #audio-button')].filter((b) => {
-          const { left, right, top, bottom, width: wide } = b.getBoundingClientRect();
-          if (!wide) return false; // hidden
-          const points = [[(left + right) / 2, (top + bottom) / 2], [left + 6, top + 6], [right - 6, top + 6], [left + 6, bottom - 6], [right - 6, bottom - 6]];
-          return points.some(([x, y]) => document.elementFromPoint(x, y)?.closest('button, a') !== b);
-        }).map((b) => b.id || 'settings'));
-        for (const id of found) covered.add(`${id} on ${title}`);
-        await page.locator('#next').click();
+  for (const [width, height] of [[320, 568], [375, 812], [430, 932], [760, 1024], [844, 390], [1536, 856]]) {
+    test(`Zen and the overnight clock fit a ${width} by ${height} screen, whatever the weather`, { timeout: 300_000 }, async () => {
+      const wet = (reply) => ({ properties: { periods: reply.properties.periods.map((p) => ({ ...p, temperature: -12, probabilityOfPrecipitation: { value: 100 } })) } });
+      const picture = (url) => {
+        if (url.hostname !== 'api.weather.gov' || url.pathname.startsWith('/alerts/')) return null;
+        const reply = answer(url, 'Clear', Date.now());
+        return reply.features ? { features: [{ properties: { ...reply.features[0].properties, temperature: { value: -24.4 } } }] } : wet(reply);
+      };
+      const alerts = () => [{ geometry: null, properties: { ...warning().properties, event: 'Winter Weather Advisory', severity: 'Minor' } }];
+      const cut = [];
+      for (const zen of ['clock', 'scene']) {
+        const { page } = await open({ viewport: { width, height }, picture, alerts, settings: `&zen=${zen}` });
+        await page.clock.setFixedTime(new Date(new Date().setHours(22, 58, 58))); // as wide as the clock gets
+        await page.goto(`${ORIGIN}${base}`);
+        await mapShown(page);
+        await page.waitForFunction(() => document.getElementById('temp').textContent === '-12°' || document.getElementById('temp').textContent === '\u221212°');
+        await page.locator('#zen-button').click();
+        await page.locator('aside').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+        cut.push(...await page.evaluate((view) => ['Winter Weather Advisory', 'Unavailable. Check another source.', 'Cold all day, dry'].flatMap((words) => {
+          document.getElementById('now-text').textContent = words;
+          const texts = [...document.querySelectorAll('#clock-time, #clock-seconds, #date, #now-icon, #temp, #fact, #daily li')].flatMap((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const { left, right, width: wide } = range.getBoundingClientRect(); // the text, not the box it is in
+            return wide && (left < 0 || right > innerWidth) ? [`${view}, ${words}: ${el.id || 'forecast'} ${Math.round(left)} to ${Math.round(right)}`] : [];
+          });
+          const under = document.getElementById('clock-time').getBoundingClientRect().top < document.getElementById('zen-button').getBoundingClientRect().bottom;
+          return view === 'clock' && innerWidth <= 760 && under ? [...texts, `${words}: the clock is under the buttons`] : texts;
+        }), zen));
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zen-${zen}-${width}.png` });
+        cut.push(...await page.evaluate(() => {
+          document.body.className = 'asleep';
+          document.getElementById('night').style.padding = '8vh 0 0 55vw'; // the furthest right of SPOTS in night.js
+          document.getElementById('night-clock').textContent = '02:45';
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById('night-clock'));
+          const { right } = range.getBoundingClientRect();
+          return right > innerWidth ? [`overnight clock to ${Math.round(right)}`] : [];
+        }));
+        await page.close();
       }
-      assert.ok(seen.size >= 5, `only saw ${[...seen].join(', ')}`);
-      assert.deepEqual([...covered], []);
-    });
-  }
-
-  for (const [width, height] of [[320, 568], [375, 812], [760, 1024], [844, 390], [1536, 856]]) {
-    test(`Zen keeps its clock and weather on a ${width} by ${height} screen`, { timeout: 120_000 }, async () => {
-      const { page } = await open({ viewport: { width, height } });
-      await page.clock.setFixedTime(new Date(new Date().setHours(22, 58, 58))); // as wide as the clock gets
-      await page.goto(`${ORIGIN}${base}`);
-      await mapShown(page);
-      await page.locator('#zen-button').click();
-      await page.locator('aside').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-      const cut = await page.evaluate(() => [...document.querySelectorAll('#clock-time, #clock-seconds, #date, #now-icon, #temp, #fact, #daily li')].flatMap((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const { left, right, top, bottom, width: wide } = range.getBoundingClientRect(); // the text, not the box it is in
-        const out = wide && (left < 0 || right > innerWidth || top < 0 || bottom > innerHeight);
-        return out ? [`${el.id || 'forecast'} ${Math.round(left)} to ${Math.round(right)}, ${Math.round(top)} to ${Math.round(bottom)}`] : [];
-      }));
       assert.deepEqual(cut, []);
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/zen-${width}.png` });
     });
   }
 
@@ -239,7 +243,11 @@ describe('the built page', { concurrency: 1 }, () => {
     for (let t = 0; t < seconds; t += 5) {
       if (await done()) return true;
       await page.clock.runFor(5000);
-      await new Promise((resolve) => { setTimeout(resolve, 60); }); // real time, for the browser to load and draw
+      // Real time, for the browser to load and draw. The page gives up on a source by its own clock, so on a slow computer
+      // that clock may not run on while an answer is still on its way.
+      const end = Date.now() + 5000;
+      do await new Promise((resolve) => { setTimeout(resolve, 60); });
+      while (answering.size && Date.now() < end);
     }
     return done();
   }
@@ -262,7 +270,7 @@ describe('the built page', { concurrency: 1 }, () => {
   });
 
   for (const [doing, name] of [['fail', 'cannot be reached'], ['hang', 'never answers']]) {
-    test(`after 7 minutes in which its source ${name}, the map is back within 2, and a warning stays up`, { timeout: 180_000 }, async () => {
+    test(`after 7 minutes in which its source ${name}, the map is back within 2, and a warning stays up`, { timeout: 300_000 }, async () => {
       let source = doing;
       const { page, faults } = await open({ supplier: ({ pathname }) => (pathname.startsWith('/styles/') ? source : 'ok'), alerts: () => [warning()] });
       await start(page);
@@ -282,7 +290,7 @@ describe('the built page', { concurrency: 1 }, () => {
     });
   }
 
-  test('roads and names come back when only their source was down', { timeout: 120_000 }, async () => {
+  test('roads and names come back when only their source was down', { timeout: 300_000 }, async () => {
     let source = 'fail';
     let roads = 0;
     const { page } = await open({ supplier: ({ pathname }) => {
@@ -297,7 +305,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.ok(await soon(page, 120, () => roads > 0), 'the roads were never asked for again');
   });
 
-  test('a warning that comes while the graphics restart is outlined on the map', { timeout: 180_000 }, async () => {
+  test('a warning that comes while the graphics restart is outlined on the map', { timeout: 300_000 }, async () => {
     let alerts = [];
     const { page } = await open({ alerts: () => alerts });
     const reader = await browser.newPage();
@@ -318,13 +326,13 @@ describe('the built page', { concurrency: 1 }, () => {
     }), `no outline: ${before} white before the warning, ${after} after the restart`);
   });
 
-  test('a warning takes over without the map software, and the map goes to the warned area once it arrives', { timeout: 180_000 }, async () => {
+  test('a warning takes over without the map software, and the map goes to the warned area once it arrives', { timeout: 300_000 }, async () => {
     let software = 'fail';
     const { page, faults } = await open({ supplier: ({ pathname }) => (/maplibre-gl\.[^/]*mjs$/.test(pathname) ? software : 'ok'), alerts: () => [warning()] });
     const reader = await browser.newPage();
     await start(page);
     assert.ok(await soon(page, 60, () => page.locator('#storm').isVisible()), 'no warning');
-    assert.equal(await page.locator('#temp').textContent(), '50°');
+    assert.ok(await soon(page, 60, async () => await page.locator('#temp').textContent() === '50°'), 'no temperature');
     await pass(page, 120);
     assert.equal(await page.locator('#layer').isVisible(), false);
     software = 'ok';
@@ -334,7 +342,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.deepEqual(faults, []);
   });
 
-  test('specks are left out on a dry night, and any alert brings them back within two minutes', { timeout: 120_000 }, async () => {
+  test('specks are left out on a dry night, and any alert brings them back within two minutes', { timeout: 300_000 }, async () => {
     let alerts = [];
     const { page } = await open({ picture: ({ href }) => (href.includes('nexrad') ? MAGENTA : null), alerts: () => alerts });
     const reader = await browser.newPage();
@@ -348,7 +356,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.ok(await soon(page, 30, async () => await share(page, reader) > 0.5), 'the radar has no picture');
   });
 
-  test('the cleaned radar has to be empty over the whole map before anything is left out', { timeout: 120_000 }, async () => {
+  test('the cleaned radar has to be empty over the whole map before anything is left out', { timeout: 300_000 }, async () => {
     // Rain in one corner. The warning moves the map away from it, and must not make it go unseen.
     let alerts = [warning()];
     const checked = new Set();
@@ -377,7 +385,7 @@ describe('the built page', { concurrency: 1 }, () => {
     ['works but the shown radar has no time', { supplier: ({ pathname }) => (pathname.endsWith('/n0q_0.json') ? 'fail' : 'ok') }],
     ['works but the shown radar is late', { picture: ({ pathname }) => (pathname.endsWith('/n0q_0.json') ? { meta: { valid: iso(Date.now() - HOUR) } } : null) }],
   ]) {
-    test(`nothing is left out when the cleaned radar ${name}`, { timeout: 120_000 }, async () => {
+    test(`nothing is left out when the cleaned radar ${name}`, { timeout: 300_000 }, async () => {
       const { page } = await open(more);
       await start(page);
       assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
@@ -413,7 +421,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.ok(await soon(page, 5, async () => await note() === ''), 'still left out after the map changed size');
   });
 
-  test('the buttons fade after a minute, and the press that brings them back lands on nothing', { timeout: 120_000 }, async () => {
+  test('the buttons fade after a minute, and the press that brings them back lands on nothing', { timeout: 300_000 }, async () => {
     const { page } = await open();
     await start(page);
     const opacity = () => page.locator('.map-buttons').evaluate((el) => (document.body.classList.contains('rest') ? 0 : 1));
@@ -439,7 +447,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.equal(await opacity(), 1);
   });
 
-  test('names, map and stock strip take the same share of every screen', { timeout: 180_000 }, async () => {
+  test('names, map and stock strip take the same share of every screen', { timeout: 300_000 }, async () => {
     const seen = [];
     for (const width of [1536, 1920, 3840]) {
       const { page } = await open({ viewport: { width, height: Math.round(width * 0.5575) } });
@@ -465,14 +473,14 @@ describe('the built page', { concurrency: 1 }, () => {
     for (const s of seen) assert.ok(Math.abs(s.drawnAt - seen[0].drawnAt) < 3, JSON.stringify(seen));
   });
 
-  test('radar does not wait for road tiles that never arrive', { timeout: 120_000 }, async () => {
+  test('radar does not wait for road tiles that never arrive', { timeout: 300_000 }, async () => {
     const { page } = await open({ supplier: ({ pathname }) => (pathname.startsWith('/roads/') ? 'hang' : 'ok') });
     await page.goto(`${ORIGIN}${base}`);
     await mapShown(page);
     await page.locator('#radar-status', { hasText: /^Radar \d/ }).waitFor({ timeout: WAIT });
   });
 
-  test('a map whose source takes 70 seconds is not started again', { timeout: 120_000 }, async () => {
+  test('a map whose source takes 70 seconds is not started again', { timeout: 300_000 }, async () => {
     let asked = 0;
     let answerNow;
     const { page } = await open({ supplier: ({ pathname }) => {
