@@ -133,19 +133,21 @@ function startRadar(firstLabel) {
     }
     if (!first) for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
     first = false;
+    let fresh = false;
     try {
       const info = await getJson('https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json');
       const at = Date.parse(info?.meta?.valid);
       if (Number.isNaN(at)) throw new TypeError('radar time missing');
       const late = Date.now() - at > RADAR_LATE_MS;
       show('radar-status', `${late ? 'Radar delayed' : 'Radar'} ${clock(at)}`, late);
-      if (late) emptyAt = 0;
+      fresh = !late;
     } catch (err) {
       console.warn('radar time failed', err.message);
       show('radar-status', 'Radar time unknown', true);
-      emptyAt = 0;
     }
-    if (CLEAR_DRY_RADAR) await checkEmpty();
+    if (CLEAR_DRY_RADAR && fresh) return checkEmpty();
+    emptyAt = 0; // a radar that is late or has no time cannot be called clear
+    drawSpecks();
   });
 }
 

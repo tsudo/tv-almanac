@@ -50,19 +50,19 @@ const periods = (count, hours) => ({ properties: { periods: Array.from({ length:
 })) } });
 
 /** The answer to one outside address, or null for a source the page has to do without. */
-function answer({ hostname, pathname, href }, sky) {
+function answer({ hostname, pathname, href }, sky, now) {
   if (hostname === 'tiles.openfreemap.org') {
     if (pathname.startsWith('/styles/')) return STYLE;
     return pathname === '/planet' ? ROADS : Buffer.alloc(0);
   }
   if (hostname === 'api.weather.gov') {
-    if (pathname.endsWith('/observations')) return { features: [{ properties: { timestamp: iso(Date.now()), temperature: { value: 10 }, textDescription: sky } }] };
+    if (pathname.endsWith('/observations')) return { features: [{ properties: { timestamp: iso(now), temperature: { value: 10 }, textDescription: sky } }] };
     return pathname.endsWith('/hourly') ? periods(48, 1) : periods(14, 12);
   }
   // Radar and rain are clear, so the page sees a dry day and every other map takes its turn.
   if (pathname.includes('/tile.py/')) return /nexrad|q2-|lcref-/.test(href) ? CLEAR : MAGENTA;
   if (hostname === 'mapservices.weather.noaa.gov' && pathname.endsWith('/export')) return MAGENTA;
-  if (hostname === 'mesonet.agron.iastate.edu' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(Date.now()), end_valid: iso(Date.now()) } };
+  if (hostname === 'mesonet.agron.iastate.edu' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(now), end_valid: iso(now) } };
   return null;
 }
 
@@ -102,7 +102,9 @@ async function open({ supplier = () => 'ok', alerts = () => [], picture = () => 
     const doing = await supplier(url);
     if (doing === 'hang') return undefined;
     if (doing === 'fail') return route.abort('connectionfailed');
-    const reply = url.pathname.startsWith('/alerts/') ? { features: alerts() } : picture(url) ?? answer(url, sky());
+    // The tests move the page's clock ahead, so a fresh report has to carry the page's time.
+    const now = /\/data\/gis\/|\/observations$/.test(url.pathname) ? await page.evaluate(() => Date.now()).catch(() => Date.now()) : 0; // the page may be closing
+    const reply = url.pathname.startsWith('/alerts/') ? { features: alerts() } : picture(url) ?? answer(url, sky(), now);
     if (reply === null) return route.abort('connectionfailed');
     const headers = { 'access-control-allow-origin': '*' };
     if (!Buffer.isBuffer(reply)) return route.fulfill({ json: reply, headers });
@@ -352,6 +354,8 @@ describe('the built page', { concurrency: 1 }, () => {
     ['fails', { supplier: ({ href }) => (href.includes('lcref-') ? 'fail' : 'ok') }],
     ['never answers', { supplier: ({ href }) => (href.includes('lcref-') ? 'hang' : 'ok') }],
     ['is late', { picture: ({ pathname }) => (pathname.endsWith('/lcref.json') ? { meta: { end_valid: iso(Date.now() - HOUR) } } : null) }],
+    ['works but the shown radar has no time', { supplier: ({ pathname }) => (pathname.endsWith('/n0q_0.json') ? 'fail' : 'ok') }],
+    ['works but the shown radar is late', { picture: ({ pathname }) => (pathname.endsWith('/n0q_0.json') ? { meta: { valid: iso(Date.now() - HOUR) } } : null) }],
   ]) {
     test(`nothing is left out when the cleaned radar ${name}`, { timeout: 120_000 }, async () => {
       const { page } = await open(more);
