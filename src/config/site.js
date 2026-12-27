@@ -76,6 +76,14 @@ export const CITIES = [
   { name: 'Sydney', zone: 'Australia/Sydney', lat: -33.87, lon: 151.21 },
 ];
 
+/* ---------- Radar ---------- */
+
+/**
+ * On a dry night radar shows specks: birds, insects and echoes from the ground. True leaves them out while the airport, the forecast,
+ * the alert list and NOAA's cleaned radar all say it is dry. False always shows them.
+ */
+export const CLEAR_DRY_RADAR = true;
+
 /* ---------- Headlines ---------- */
 
 /**

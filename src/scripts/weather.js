@@ -1,10 +1,11 @@
+import { CLEAR_DRY_RADAR } from '../config/site.js';
 import { CENTER, PLACE } from '../lib/place.js';
 import { daysBetween } from '../lib/almanac.js';
 import { adviceFor, dayFact } from '../lib/advice.js';
-import { currentConditions, currentFacts, dailyForecast, dismissal, factTurns, forecastPeriods, hourSteps, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
+import { currentConditions, currentFacts, dailyForecast, dismissal, factTurns, forecastPeriods, hourSteps, isDry, skyIcon, sortAlerts, undismissed, lasting } from '../lib/logic.js';
 import { sunTimes } from '../lib/sky.js';
 import { hourlyForecast, weekForecast } from './hourly.js';
-import { showStorm } from './map.js';
+import { setDry, showStorm } from './map.js';
 import { rotationStorm } from './rotation.js';
 import { isOn, settings } from './settings.js';
 import { zenStorm } from './zen.js';
@@ -217,6 +218,8 @@ function drawAlerts() {
   zenStorm(Boolean(worst)); // then, so the map is back before it moves to the warned area
   showStorm((worst ?? quiet)?.geometry ?? null, Boolean(worst)); // a dismissed warning keeps its outline
 
+  setDry(isDry({ report: current, hourly, alerts: last, alertsFailed: failed }, Date.now()));
+
   const status = $('alert-status');
   status.classList.toggle('bad', failed);
   status.classList.toggle('active', !failed && other.length > 0);
@@ -256,7 +259,7 @@ export function startWeather() {
   every(WEATHER_MS, loadForecast);
   every(WEATHER_MS, loadConditions);
   setInterval(turnFact, FACT_MS);
-  if (isOn('advice') || settings.row === 'both') every(WEATHER_MS, loadHourly);
+  if (isOn('advice') || settings.row === 'both' || CLEAR_DRY_RADAR) every(WEATHER_MS, loadHourly);
   if (settings.row === 'both') setInterval(turnRow, ROW_MS);
   const check = every(ALERTS_MS, loadAlerts);
   setInterval(drawAlerts, 10_000);

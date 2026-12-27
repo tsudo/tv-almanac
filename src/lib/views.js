@@ -116,6 +116,21 @@ export function tileAt({ lat, lon }, zoom) {
   return { x: Math.floor(x), y: Math.floor(y), px: Math.floor((x % 1) * 256), py: Math.floor((y % 1) * 256) };
 }
 
+/**
+ * Every tile at `zoom` under a square map `size` pixels wide, centered on a point and drawn at `mapZoom`. It is worked out
+ * from the settings, because the map itself may be showing another area, such as a warned county.
+ */
+export function tilesAround(point, mapZoom, size, zoom) {
+  const center = tileAt(point, zoom);
+  const reach = size / 2 / (512 * 2 ** (mapZoom - zoom)); // MapLibre's world is 512 pixels wide at zoom 0
+  const range = (at) => {
+    const from = Math.floor(at - reach);
+    return Array.from({ length: Math.floor(at + reach) - from + 1 }, (_, i) => from + i);
+  };
+  const rows = range(center.y + center.py / 256);
+  return range(center.x + center.px / 256).flatMap((x) => rows.map((y) => ({ x, y })));
+}
+
 /** Share of the pixels within `radius` of a point that have any color. `data` is RGBA, 256 pixels wide. */
 export function shareColored(data, px, py, radius) {
   let seen = 0;

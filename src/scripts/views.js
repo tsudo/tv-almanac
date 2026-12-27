@@ -1,6 +1,6 @@
 // Weather maps that take turns with the radar. Only one is loaded at a time, to stay smooth on a TV.
-import { CENTER, PLACE } from '../lib/place.js';
-import { readOutlook, readWatches, riskAt, shareColored, tileAt, turnTakers } from '../lib/views.js';
+import { CENTER, PLACE, VIEWS as POSITIONS } from '../lib/place.js';
+import { readOutlook, readWatches, riskAt, shareColored, tileAt, tilesAround, turnTakers } from '../lib/views.js';
 import { sunTimes } from '../lib/sky.js';
 import { $, clock, dateParts, every, getJson, make, show, weekday } from './util.js';
 
@@ -54,7 +54,6 @@ const radar = {
   ready: () => true,
   radar: true,
   draw: () => {
-    show('layer-note', '');
     drawKey([['#10c416', 'Light'], ['#ffbb00', 'Moderate'], ['#bf0000', 'Heavy']]);
   },
 };
@@ -286,22 +285,46 @@ const RAIN_ZOOM = 6;
 const RAIN_RADIUS = 55; // pixels, about 60 nautical miles at this zoom
 const RAIN_SHARE = 0.03;
 
-/** Read one map tile to see whether it has rain near this place. */
-async function rainNear(layer) {
-  const { x, y, px, py } = tileAt(CENTER, RAIN_ZOOM);
+/** The pixels of one map tile, as RGBA. */
+async function readTile(url) {
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(), 15_000);
   try {
-    const res = await fetch(iemTiles(layer)[0].replace('{z}', RAIN_ZOOM).replace('{x}', x).replace('{y}', y), { signal: control.signal });
+    const res = await fetch(url, { signal: control.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const image = await createImageBitmap(await res.blob());
     const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
     const c = canvas.getContext('2d');
     c.drawImage(image, 0, 0);
-    return shareColored(c.getImageData(0, 0, 256, 256).data, px, py, RAIN_RADIUS) > RAIN_SHARE;
+    return c.getImageData(0, 0, 256, 256).data;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Read one map tile to see whether it has rain near this place. */
+async function rainNear(layer) {
+  const { x, y, px, py } = tileAt(CENTER, RAIN_ZOOM);
+  const url = iemTiles(layer)[0].replace('{z}', RAIN_ZOOM).replace('{x}', x).replace('{y}', y);
+  return shareColored(await readTile(url), px, py, RAIN_RADIUS) > RAIN_SHARE;
+}
+
+const CLEAN_LATE_MS = 15 * 60_000;
+
+/**
+ * True when NOAA's cleaned radar has no color anywhere on the radar map. It is asked for by its exact time, so an old
+ * picture cannot pass for a new one: a time the source does not have is an error, not an empty tile.
+ */
+export async function emptyRadar() {
+  const info = await getJson(`${IEM}/data/gis/images/4326/mrms/lcref.json`);
+  const at = Date.parse(info?.meta?.end_valid);
+  if (Number.isNaN(at)) throw new TypeError('cleaned radar time missing');
+  if (Math.abs(Date.now() - at) > CLEAN_LATE_MS) throw new Error('cleaned radar delayed');
+  const layer = `mrms::lcref-${new Date(at).toISOString().replace(/\D/g, '').slice(0, 12)}`;
+  const { clientWidth, clientHeight } = map.getContainer();
+  const tiles = tilesAround(CENTER, POSITIONS.metro.zoom, Math.max(clientWidth, clientHeight), RAIN_ZOOM); // square, so a turned phone is covered too
+  const pixels = await Promise.all(tiles.map(({ x, y }) => readTile(`${IEM}/cache/tile.py/1.0.0/${layer}/${RAIN_ZOOM}/${x}/${y}.png`)));
+  return pixels.every((data) => data.every((value, i) => i % 4 !== 3 || value === 0));
 }
 
 async function loadRain() {
@@ -321,7 +344,6 @@ export function startViews(theMap, label, options) {
   map = theMap;
   firstLabel = label;
   hooks = options;
-  const scale = window.innerWidth / 1536; // follow the screen width, like the side panel
   readBase();
   map.addSource('areas', { type: 'geojson', data: EMPTY });
   map.addLayer({ id: 'areas-fill', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'outline'], 0, 0.35] } }, firstLabel);
@@ -331,17 +353,17 @@ export function startViews(theMap, label, options) {
     type: 'symbol',
     source: 'areas',
     // Where names collide, the one drawn on top keeps its name.
-    layout: { 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Regular'], 'text-size': 19 * scale },
+    layout: { 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'text'], 'text-font': ['Noto Sans Regular'], 'text-size': 19 },
     paint: { 'text-color': '#fff', 'text-halo-color': '#0c1013', 'text-halo-width': 2 },
   });
 
   map.addSource('here', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: HERE } } });
-  map.addLayer({ id: 'here-dot', type: 'circle', source: 'here', paint: { 'circle-radius': 5 * scale, 'circle-color': '#ffffff', 'circle-stroke-color': '#0c1013', 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'here-dot', type: 'circle', source: 'here', paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-stroke-color': '#0c1013', 'circle-stroke-width': 2 } });
   map.addLayer({
     id: 'here-name',
     type: 'symbol',
     source: 'here',
-    layout: { 'text-field': PLACE.name, 'text-font': ['Noto Sans Regular'], 'text-size': 17 * scale, 'text-anchor': 'left', 'text-offset': [0.6, 0], 'text-allow-overlap': true },
+    layout: { 'text-field': PLACE.name, 'text-font': ['Noto Sans Regular'], 'text-size': 17, 'text-anchor': 'left', 'text-offset': [0.6, 0], 'text-allow-overlap': true },
     paint: { 'text-color': '#fff', 'text-halo-color': '#0c1013', 'text-halo-width': 2 },
   });
 

@@ -11,7 +11,7 @@ import { renewCopy, startOffline } from './offline.js';
 import { startRemote } from './remote.js';
 import { startRotation } from './rotation.js';
 import { applyLook, isOn, settings } from './settings.js';
-import { $, bigClock, getJson, hourOf, sidebarDate, show } from './util.js';
+import { $, bigClock, getJson, hourOf, screenScale, sidebarDate, show } from './util.js';
 import { inStormMode, startWeather } from './weather.js';
 import { startZen } from './zen.js';
 
@@ -51,15 +51,58 @@ function startClock() {
 /* ---------- Pixel shift, so fixed shapes do not burn into an OLED screen ---------- */
 
 const SHIFT_MS = 3 * 60_000;
-const SHIFTS = [[0, 0], [4, 0], [4, 4], [0, 4], [-4, 4], [-4, 0], [-4, -4], [0, -4], [4, -4]]; // pixels
+const REST_MS = 60_000; // the buttons fade this long after the last press
+// Pixels on the design screen, across and down. Less down than up, because the stock strip sits on the bottom edge.
+const ACROSS = [-12, -6, 0, 6, 12];
+const DOWN = [4, -4, -12];
+const SHIFTS = [[0, 0], ...DOWN.flatMap((y, i) => (i % 2 ? [...ACROSS].reverse() : ACROSS).map((x) => [x, y]))];
 
 function startShift() {
   let step = 0;
   setInterval(() => {
     step = (step + 1) % SHIFTS.length;
-    const [x, y] = SHIFTS[step];
-    document.querySelector('main').style.transform = `translate(${x}px, ${y}px)`;
+    const [x, y] = window.innerWidth > 760 ? SHIFTS[step] : [0, 0]; // a phone would scroll sideways
+    document.querySelector('main').style.transform = `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))`;
   }, SHIFT_MS);
+}
+
+/**
+ * Fades the buttons over the map when nobody is using them. Any key or pointer movement brings them back, and the press
+ * that does so presses none of them. Buttons elsewhere, such as Dismiss on a warning, always work.
+ */
+function startRest() {
+  const buttons = document.querySelector('.map-buttons');
+  let timer = null;
+  let waking = false; // a finger's click comes after the buttons are back
+  const rest = () => {
+    if (document.querySelector('.menu-list:not([hidden])')) timer = setTimeout(rest, REST_MS); // a menu is open
+    else {
+      if (buttons.contains(document.activeElement)) document.activeElement.blur(); // or Enter would press it unseen
+      document.body.classList.add('rest');
+    }
+  };
+  const use = (e) => {
+    if (e?.type === 'pointerdown') waking = document.body.classList.contains('rest');
+    document.body.classList.remove('rest');
+    clearTimeout(timer);
+    timer = setTimeout(rest, REST_MS);
+  };
+  for (const type of ['keydown', 'pointermove', 'pointerdown', 'wheel']) window.addEventListener(type, use, { capture: true, passive: true });
+  window.addEventListener('click', (e) => {
+    if (waking && e.detail && buttons.contains(e.target)) { // no detail means a key pressed it
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    waking = false;
+  }, { capture: true });
+  use();
+}
+
+/** Sizes that main.css cannot work out by itself: the map and the stock strip follow the screen width like everything else. */
+function startScale() {
+  const set = () => document.documentElement.style.setProperty('--scale', screenScale());
+  set();
+  window.addEventListener('resize', set);
 }
 
 async function keepAwake() {
@@ -90,22 +133,24 @@ async function findHome() {
 }
 
 function start() {
-  startNight(); // first, so a press that wakes the page goes no further
+  startScale();
+  startRest(); // before the night clock, which keeps the press that wakes the page to itself
+  startNight(); // before the rest, so a press that wakes the page goes no further
   applyLook();
   startClock();
   startShift();
   startRemote();
   startAudio();
   startNews();
-  startMap();
   if (settings.zen !== 'off') startZen();
   else $('zen-button').hidden = true;
   if (isOn('stocks')) {
     $('ticker').src = $('ticker').dataset.src;
-    $('ticker').hidden = false;
+    $('ticker-box').hidden = false;
   }
   startRotation();
   startWeather();
+  startMap(); // after the weather and alerts, which must not wait for the map software
   startOffline();
   if (isOn('moments')) startMoments();
   keepAwake();

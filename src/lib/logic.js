@@ -78,9 +78,8 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** Newest observation under two hours old that has a temperature, or null. */
 export function currentConditions(body, now) {
   if (!Array.isArray(body?.features)) throw new TypeError('observation feed has no list');
-  const p = body.features
-    .map((f) => f.properties)
-    .find((o) => typeof o?.temperature?.value === 'number' && now - Date.parse(o.timestamp) < 2 * 3600_000);
+  const reports = body.features.map((f) => f.properties); // newest first
+  const p = reports.find((o) => typeof o?.temperature?.value === 'number' && now - Date.parse(o.timestamp) < 2 * 3600_000);
   if (!p) return null;
   const read = (field, convert) => (typeof p[field]?.value === 'number' ? Math.round(convert(p[field].value)) : null);
   const toF = (c) => (c * 9) / 5 + 32;
@@ -93,6 +92,8 @@ export function currentConditions(body, now) {
     gust: read('windGust', toMph),
     humidity: read('relativeHumidity', (n) => n),
     text: p.textDescription ?? '',
+    skies: reports.slice(0, reports.indexOf(p) + 1).map((o) => o?.textDescription ?? ''), // this report's sky, and any newer one
+    seesRain: !reports.some((o) => /\b(AO1|PWINO)\b/.test(o?.rawMessage ?? '')), // stations say so when they cannot tell
     wind: mph === null ? '' : mph === 0 ? 'Calm' : `${from}${mph} mph`,
     at: Date.parse(p.timestamp),
   };
@@ -170,4 +171,24 @@ export function factTurns({ readings, day, alerts, urgent, zen }) {
   if (!urgent) return [...usual, ...alerts];
   if (!usual.length) return alerts;
   return Array.from({ length: Math.max(usual.length, alerts.length) }, (_, i) => [alerts[i % alerts.length], usual[i % usual.length]]).flat();
+}
+
+const REPORT_MAX_AGE_MS = 75 * 60_000; // an airport reports about hourly
+const FORECAST_COPY_MAX_AGE_MS = 40 * 60_000; // loaded every 15 minutes
+const DRY_CHANCE = 10; // percent
+// Only words known to mean dry count, so a report this page has never seen does not.
+const DRY = /^((mostly |partly )?(clear|sunny|cloudy)|fair|overcast)( and (breezy|windy))?$/i;
+
+/**
+ * True when the airport's report, the forecast for the next hour and the alert list all say it is dry, and all are fresh.
+ * A missing or late answer is never dry.
+ * @param {{ report, hourly: { body, at }, alerts, alertsFailed: boolean }} sources
+ */
+export function isDry({ report, hourly, alerts, alertsFailed }, now) {
+  if (alertsFailed || !Array.isArray(alerts?.features) || alerts.features.length) return false;
+  if (!report?.seesRain || !(now - report.at < REPORT_MAX_AGE_MS) || !report.skies.every((sky) => DRY.test(sky))) return false;
+  if (!hourly?.body || !(now - hourly.at < FORECAST_COPY_MAX_AGE_MS)) return false;
+  const next = hourly.body.properties?.periods?.filter((p) => Date.parse(p.endTime) > now && Date.parse(p.startTime) < now + 3600_000) ?? [];
+  if (!next.length || Date.parse(next[0].startTime) > now || Date.parse(next[next.length - 1].endTime) < now + 3600_000) return false;
+  return next.every((p) => typeof p.probabilityOfPrecipitation?.value === 'number' && p.probabilityOfPrecipitation.value <= DRY_CHANCE && DRY.test(p.shortForecast ?? ''));
 }

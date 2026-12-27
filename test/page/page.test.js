@@ -50,19 +50,19 @@ const periods = (count, hours) => ({ properties: { periods: Array.from({ length:
 })) } });
 
 /** The answer to one outside address, or null for a source the page has to do without. */
-function answer({ hostname, pathname, href }) {
+function answer({ hostname, pathname, href }, sky) {
   if (hostname === 'tiles.openfreemap.org') {
     if (pathname.startsWith('/styles/')) return STYLE;
     return pathname === '/planet' ? ROADS : Buffer.alloc(0);
   }
   if (hostname === 'api.weather.gov') {
-    if (pathname.endsWith('/observations')) return { features: [{ properties: { timestamp: iso(Date.now()), temperature: { value: 10 }, textDescription: 'Clear' } }] };
+    if (pathname.endsWith('/observations')) return { features: [{ properties: { timestamp: iso(Date.now()), temperature: { value: 10 }, textDescription: sky } }] };
     return pathname.endsWith('/hourly') ? periods(48, 1) : periods(14, 12);
   }
   // Radar and rain are clear, so the page sees a dry day and every other map takes its turn.
-  if (pathname.includes('/tile.py/')) return /nexrad|q2-/.test(href) ? CLEAR : MAGENTA;
+  if (pathname.includes('/tile.py/')) return /nexrad|q2-|lcref-/.test(href) ? CLEAR : MAGENTA;
   if (hostname === 'mapservices.weather.noaa.gov' && pathname.endsWith('/export')) return MAGENTA;
-  if (hostname === 'mesonet.agron.iastate.edu' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(Date.now()) } };
+  if (hostname === 'mesonet.agron.iastate.edu' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(Date.now()), end_valid: iso(Date.now()) } };
   return null;
 }
 
@@ -84,14 +84,17 @@ async function launch() {
 
 /**
  * Opens the page with a place already saved. `supplier` decides what each request gets: 'ok', 'fail' or 'hang'.
- * `alerts` gives the official warnings in effect.
+ * `alerts` gives the official warnings in effect, `picture` a picture for an address, or null for the usual one, and
+ * `sky` the airport's report.
  */
-async function open({ supplier = () => 'ok', alerts = () => [], viewport = { width: 1920, height: 1080 } } = {}) {
-  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+async function open({ supplier = () => 'ok', alerts = () => [], picture = () => null, sky = () => 'Clear', viewport = { width: 1920, height: 1080 } } = {}) {
+  const context = await browser.newContext({ viewport, hasTouch: true, serviceWorkers: 'block' });
   const faults = [];
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === ORIGIN) {
+      const doing = await supplier(url);
+      if (doing !== 'ok') return route.abort('connectionfailed');
       const name = url.pathname.slice(base.length) || 'index.html';
       const body = await readFile(new URL(name, DIST)).catch(() => null);
       return body ? route.fulfill({ body, contentType: TYPES[name.split('.').pop()], headers: policy }) : route.fulfill({ status: 404 });
@@ -99,7 +102,7 @@ async function open({ supplier = () => 'ok', alerts = () => [], viewport = { wid
     const doing = await supplier(url);
     if (doing === 'hang') return undefined;
     if (doing === 'fail') return route.abort('connectionfailed');
-    const reply = url.pathname.startsWith('/alerts/') ? { features: alerts() } : answer(url);
+    const reply = url.pathname.startsWith('/alerts/') ? { features: alerts() } : picture(url) ?? answer(url, sky());
     if (reply === null) return route.abort('connectionfailed');
     const headers = { 'access-control-allow-origin': '*' };
     if (!Buffer.isBuffer(reply)) return route.fulfill({ json: reply, headers });
@@ -219,6 +222,17 @@ describe('the built page', { concurrency: 1 }, () => {
     return done();
   }
 
+  /** As pass, for something that also has to load. A busy computer then gets real time to finish, while the page's clock all but stands still. */
+  async function soon(page, seconds, done) {
+    if (await pass(page, seconds, done)) return true;
+    for (const end = Date.now() + WAIT / 2; Date.now() < end;) {
+      await page.clock.runFor(16); // one drawn frame
+      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      if (await done()) return true;
+    }
+    return false;
+  }
+
   const warning = () => ({
     id: 'w1',
     geometry: { type: 'Polygon', coordinates: [[[-105.2, 39.6], [-104.8, 39.6], [-104.8, 39.9], [-105.2, 39.9], [-105.2, 39.6]]] },
@@ -239,8 +253,8 @@ describe('the built page', { concurrency: 1 }, () => {
       await pass(page, 7 * 60, warned);
       assert.equal(await page.locator('#layer').isVisible(), false);
       source = 'ok';
-      assert.ok(await pass(page, 120, async () => await warned() || page.locator('#layer').isVisible()), 'no map 2 minutes after its source came back');
-      assert.ok(await pass(page, 60, async () => /^Radar \d/.test(await page.locator('#radar-status').textContent())), 'no radar time');
+      assert.ok(await soon(page, 120, async () => await warned() || page.locator('#layer').isVisible()), 'no map 2 minutes after its source came back');
+      assert.ok(await soon(page, 60, async () => /^Radar \d/.test(await page.locator('#radar-status').textContent())), 'no radar time');
       assert.equal(await page.locator('#map canvas').count(), 1, 'the failed map is cleared away');
       assert.deepEqual(faults, []);
     });
@@ -254,11 +268,11 @@ describe('the built page', { concurrency: 1 }, () => {
       return pathname === '/planet' ? source : 'ok';
     } });
     await start(page);
-    assert.ok(await pass(page, 60, () => page.locator('#layer').isVisible()), 'radar waited for the roads');
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'radar waited for the roads');
     await pass(page, 3 * 60);
     assert.equal(roads, 0);
     source = 'ok';
-    assert.ok(await pass(page, 120, () => roads > 0), 'the roads were never asked for again');
+    assert.ok(await soon(page, 120, () => roads > 0), 'the roads were never asked for again');
   });
 
   test('a warning that comes while the graphics restart is outlined on the map', { timeout: 180_000 }, async () => {
@@ -266,20 +280,165 @@ describe('the built page', { concurrency: 1 }, () => {
     const { page } = await open({ alerts: () => alerts });
     const reader = await browser.newPage();
     await start(page);
-    assert.ok(await pass(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
     const before = await share(page, reader, 'white');
     await page.evaluate(() => {
       window.graphics = document.querySelector('#map canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
       window.graphics.loseContext();
     });
     alerts = [warning()];
-    assert.ok(await pass(page, 180, () => page.locator('#storm').isVisible()), 'no warning');
+    assert.ok(await soon(page, 180, () => page.locator('#storm').isVisible()), 'no warning');
     await page.evaluate(() => window.graphics.restoreContext());
     let after = 0;
-    assert.ok(await pass(page, 60, async () => {
+    assert.ok(await soon(page, 60, async () => {
       after = await share(page, reader, 'white');
       return after > before + 0.002 && after < 0.5; // a map without its graphics can be all white
     }), `no outline: ${before} white before the warning, ${after} after the restart`);
+  });
+
+  test('a warning takes over without the map software, and the map goes to the warned area once it arrives', { timeout: 180_000 }, async () => {
+    let software = 'fail';
+    const { page, faults } = await open({ supplier: ({ pathname }) => (/maplibre-gl\.[^/]*mjs$/.test(pathname) ? software : 'ok'), alerts: () => [warning()] });
+    const reader = await browser.newPage();
+    await start(page);
+    assert.ok(await soon(page, 60, () => page.locator('#storm').isVisible()), 'no warning');
+    assert.equal(await page.locator('#temp').textContent(), '50°');
+    await pass(page, 120);
+    assert.equal(await page.locator('#layer').isVisible(), false);
+    software = 'ok';
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map after its software could be reached');
+    assert.ok(await soon(page, 60, async () => await share(page, reader, 'white') > 0.002), 'the warned area is not outlined');
+    assert.ok(await page.locator('#storm').isVisible());
+    assert.deepEqual(faults, []);
+  });
+
+  test('specks are left out on a dry night, and any alert brings them back within two minutes', { timeout: 120_000 }, async () => {
+    let alerts = [];
+    const { page } = await open({ picture: ({ href }) => (href.includes('nexrad') ? MAGENTA : null), alerts: () => alerts });
+    const reader = await browser.newPage();
+    await start(page);
+    const note = () => page.locator('#layer-note').textContent();
+    assert.ok(await soon(page, 60, async () => await note() === 'Radar shows nothing nearby'), 'still speckled');
+    await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+    assert.ok(await soon(page, 30, async () => await share(page, reader) < 0.01), 'specks still drawn');
+    alerts = [{ geometry: null, properties: { ...warning().properties, event: 'Winter Weather Advisory', severity: 'Minor' } }];
+    assert.ok(await soon(page, 120, async () => await note() === ''), 'the note stayed');
+    assert.ok(await soon(page, 30, async () => await share(page, reader) > 0.5), 'the radar has no picture');
+  });
+
+  test('the cleaned radar has to be empty over the whole map before anything is left out', { timeout: 120_000 }, async () => {
+    // Rain in one corner. The warning moves the map away from it, and must not make it go unseen.
+    let alerts = [warning()];
+    const checked = new Set();
+    const { page } = await open({ alerts: () => alerts, picture: ({ href, pathname }) => {
+      const tile = pathname.split('/').slice(-3).join('/');
+      if (href.includes('lcref-')) checked.add(tile);
+      return href.includes('nexrad') || (href.includes('lcref-') && tile === [...checked][0]) ? MAGENTA : null;
+    } });
+    const reader = await browser.newPage();
+    await start(page);
+    assert.ok(await soon(page, 60, () => page.locator('#storm').isVisible()), 'no warning');
+    assert.ok(await soon(page, 60, () => checked.size >= 4), 'only the warned area was checked');
+    alerts = [];
+    assert.ok(await soon(page, 120, async () => !await page.locator('#storm').isVisible()), 'the warning stayed');
+    await pass(page, 30, async () => {
+      assert.equal(await page.locator('#layer-note').textContent(), '');
+      return false;
+    });
+    assert.ok(await soon(page, 60, async () => await share(page, reader) > 0.5), 'no radar');
+  });
+
+  for (const [name, more] of [
+    ['fails', { supplier: ({ href }) => (href.includes('lcref-') ? 'fail' : 'ok') }],
+    ['never answers', { supplier: ({ href }) => (href.includes('lcref-') ? 'hang' : 'ok') }],
+    ['is late', { picture: ({ pathname }) => (pathname.endsWith('/lcref.json') ? { meta: { end_valid: iso(Date.now() - HOUR) } } : null) }],
+  ]) {
+    test(`nothing is left out when the cleaned radar ${name}`, { timeout: 120_000 }, async () => {
+      const { page } = await open(more);
+      await start(page);
+      assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+      await pass(page, 60, async () => {
+        assert.equal(await page.locator('#layer-note').textContent(), '');
+        return false;
+      });
+    });
+  }
+
+  test('radar comes back when the cleaned radar breaks, and when the map grows during a check', { timeout: 300_000 }, async () => {
+    let doing = 'ok';
+    const waiting = [];
+    const { page } = await open({ viewport: { width: 375, height: 812 }, supplier: ({ href }) => {
+      if (!href.includes('lcref-') || doing !== 'wait') return href.includes('lcref-') ? doing : 'ok';
+      return new Promise((resolve) => { waiting.push(() => resolve('ok')); });
+    } });
+    const note = () => page.locator('#layer-note').textContent();
+    await start(page);
+    assert.ok(await soon(page, 60, async () => await note() !== ''), 'never found empty');
+    await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+    doing = 'fail';
+    assert.ok(await soon(page, 6 * 60, async () => await note() === ''), 'still left out after its source broke');
+    doing = 'wait';
+    assert.ok(await soon(page, 6 * 60, () => waiting.length > 0), 'not checked again');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    doing = 'ok';
+    for (const answerNow of waiting) answerNow();
+    await soon(page, 10, () => false);
+    assert.equal(await note(), '', 'a check of the smaller map counted for the larger one');
+    assert.ok(await soon(page, 6 * 60, async () => await note() !== ''), 'never checked at the new size');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    assert.ok(await soon(page, 5, async () => await note() === ''), 'still left out after the map changed size');
+  });
+
+  test('the buttons fade after a minute, and the press that brings them back lands on nothing', { timeout: 120_000 }, async () => {
+    const { page } = await open();
+    await start(page);
+    const opacity = () => page.locator('.map-buttons').evaluate((el) => (document.body.classList.contains('rest') ? 0 : 1));
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+    await page.keyboard.press('Shift');
+    await pass(page, 50);
+    assert.equal(await opacity(), 1);
+    assert.ok(await soon(page, 20, async () => await opacity() === 0), 'still lit');
+    await page.evaluate(() => { window.presses = 0; document.querySelector('#hold').addEventListener('click', () => { window.presses += 1; }); });
+    const { x, y, width, height } = await page.locator('#hold').boundingBox();
+    const presses = () => page.evaluate(() => window.presses);
+    const at = [x + width / 2, y + height / 2];
+    await page.touchscreen.tap(...at);
+    assert.equal(await opacity(), 1);
+    assert.equal(await presses(), 0, 'a tap pressed a faded button');
+    await page.touchscreen.tap(...at);
+    assert.equal(await presses(), 1, 'the next tap did nothing');
+    await page.mouse.click(...at); // leaves the button in focus
+    assert.equal(await presses(), 2);
+    assert.ok(await soon(page, 70, async () => await opacity() === 0), 'still lit after a press');
+    await page.keyboard.press('Enter');
+    assert.equal(await presses(), 2, 'Enter pressed a faded button');
+    assert.equal(await opacity(), 1);
+  });
+
+  test('names, map and stock strip take the same share of every screen', { timeout: 180_000 }, async () => {
+    const seen = [];
+    for (const width of [1536, 1920, 3840]) {
+      const { page } = await open({ viewport: { width, height: Math.round(width * 0.5575) } });
+      await page.goto(`${ORIGIN}${base}`);
+      await mapShown(page);
+      seen.push(await page.evaluate(() => {
+        document.getElementById('ticker-box').hidden = false; // its own page is not loaded here
+        const w = window.innerWidth;
+        const size = (id) => document.getElementById(id).getBoundingClientRect();
+        const canvas = document.querySelector('#map canvas');
+        const [map, stage, box, strip] = [size('map'), document.querySelector('.stage').getBoundingClientRect(), size('ticker-box'), size('ticker')];
+        return {
+          drawnAt: Math.round(canvas.clientWidth), // the size the map lays its names out for
+          sharp: Math.abs(canvas.width - map.width) < 3,
+          filled: Math.abs(map.width - stage.width) < 2 && Math.abs(map.height - stage.height) < 2,
+          strip: Math.round((strip.height / w) * 1000),
+          stripFits: strip.bottom <= box.bottom + 1 && Math.abs(strip.width - w) < 2 && box.bottom <= window.innerHeight + 1,
+        };
+      }));
+      await page.close();
+    }
+    for (const s of seen) assert.deepEqual({ ...s, drawnAt: 0 }, { ...seen[0], drawnAt: 0, sharp: true, filled: true, stripFits: true });
+    for (const s of seen) assert.ok(Math.abs(s.drawnAt - seen[0].drawnAt) < 3, JSON.stringify(seen));
   });
 
   test('radar does not wait for road tiles that never arrive', { timeout: 120_000 }, async () => {
@@ -301,7 +460,7 @@ describe('the built page', { concurrency: 1 }, () => {
     await pass(page, 65);
     assert.equal(asked, 1);
     answerNow();
-    assert.ok(await pass(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
     assert.equal(asked, 1);
   });
 });

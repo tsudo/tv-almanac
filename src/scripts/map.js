@@ -1,9 +1,10 @@
-import { Map as GLMap, setWorkerUrl } from 'maplibre-gl';
+import mapUrl from 'maplibre-gl/dist/maplibre-gl.mjs?url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { CLEAR_DRY_RADAR } from '../config/site.js';
 import { VIEWS } from '../lib/place.js';
 import { boundsOf } from '../lib/logic.js';
-import { $, clock, every, getJson, show } from './util.js';
-import { currentView, startViews } from './views.js';
+import { $, clock, every, getJson, screenScale, show } from './util.js';
+import { currentView, emptyRadar, startViews } from './views.js';
 
 const FRAMES = ['m50m', 'm40m', 'm30m', 'm20m', 'm10m', 'now'];
 const LAST = FRAMES.length - 1;
@@ -13,8 +14,13 @@ const RADAR_MS = 5 * 60_000;
 const RADAR_LATE_MS = 15 * 60_000;
 const WATCH_MS = 10_000;
 const ANSWER_MS = 75_000; // how long the map supplier gets to answer before it is asked again
+const EMPTY_MAX_AGE_MS = 12 * 60_000; // the cleaned radar has to have been found empty this recently
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
+let library = null; // MapLibre, once it has arrived
+let asks = 0;
+let askedAt = 0;
+let asking = false;
 let map;
 let ready = false;
 let madeAt = 0;
@@ -25,6 +31,8 @@ let paused = false; // true while anything covers the map
 const covers = new Set();
 let missedRadar = false; // a radar update was skipped while the map was covered
 let updateRadar = () => {};
+let dry = false; // every weather source agrees. See isDry in lib/logic.js
+let emptyAt = 0; // when the cleaned radar was last found empty over the whole map
 
 // A picture is brief and radar follows it, so only the long covers stop the downloads.
 const away = () => covers.has('zen') || covers.has('night');
@@ -33,15 +41,32 @@ const isWide = () => currentView().wide;
 
 /* ---------- Views ---------- */
 
+/** True while the colors on the radar can only be specks: birds, insects and echoes from the ground. Those are left out. */
+const onlySpecks = () => CLEAR_DRY_RADAR && dry && Date.now() - emptyAt < EMPTY_MAX_AGE_MS && currentView().id === 'radar';
+
+let clear = false;
+
+function drawSpecks() {
+  if (onlySpecks() !== clear) applyView();
+}
+
+/** The weather's side of it, sent every few seconds. */
+export function setDry(value) {
+  dry = value;
+  drawSpecks();
+}
+
 function applyView() {
   if (!ready || !map.style || !map.getSource('storm')) return; // while the graphics restart, the map has no layers
   const wide = isWide();
   const view = currentView();
+  clear = onlySpecks();
+  if (view.radar) show('layer-note', clear ? 'Radar shows nothing nearby' : '');
   $('radar-status').hidden = !view.radar;
   map.getSource('storm').setData(stormShape ? { type: 'Feature', properties: {}, geometry: stormShape } : EMPTY);
   // The wide view shows the newest frame only: a full loop is too many tiles for a TV.
   for (const frame of FRAMES) {
-    map.setLayoutProperty(`radar-${frame}`, 'visibility', !view.radar || (wide && frame !== 'now') ? 'none' : 'visible');
+    map.setLayoutProperty(`radar-${frame}`, 'visibility', !view.radar || clear || (wide && frame !== 'now') ? 'none' : 'visible');
   }
   const bounds = stormHolds && boundsOf(stormShape);
   if (bounds) map.fitBounds(bounds, { padding: 60, maxZoom: 9, animate: false });
@@ -114,11 +139,26 @@ function startRadar(firstLabel) {
       if (Number.isNaN(at)) throw new TypeError('radar time missing');
       const late = Date.now() - at > RADAR_LATE_MS;
       show('radar-status', `${late ? 'Radar delayed' : 'Radar'} ${clock(at)}`, late);
+      if (late) emptyAt = 0;
     } catch (err) {
       console.warn('radar time failed', err.message);
       show('radar-status', 'Radar time unknown', true);
+      emptyAt = 0;
     }
+    if (CLEAR_DRY_RADAR) await checkEmpty();
   });
+}
+
+async function checkEmpty() {
+  const size = `${window.innerWidth} ${window.innerHeight}`;
+  try {
+    const empty = await emptyRadar();
+    emptyAt = empty && size === `${window.innerWidth} ${window.innerHeight}` ? Date.now() : 0; // or it was for a smaller map
+  } catch (err) {
+    console.warn('cleaned radar failed', err.message);
+    emptyAt = 0;
+  }
+  drawSpecks();
 }
 
 /* ---------- Start ---------- */
@@ -134,13 +174,13 @@ function makeMap() {
   unanswered = [];
   let made;
   try {
-    setWorkerUrl(workerUrl);
-    made = new GLMap({
+    library.setWorkerUrl(workerUrl);
+    made = new library.Map({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/dark',
       ...VIEWS.metro,
       interactive: false,
-      pixelRatio: 1,
+      pixelRatio: screenScale(), // main.css makes the map this much smaller, then enlarges it, so names and lines grow with the screen
       fadeDuration: 0,
       refreshExpiredTiles: false, // startRadar does the updates, and stops them while the map is covered
       attributionControl: { compact: false },
@@ -184,6 +224,10 @@ function makeMap() {
 function watchMap() {
   if (document.hidden) return;
   const now = Date.now();
+  if (!library) {
+    if (!asking || now - askedAt > ANSWER_MS) loadMap();
+    return;
+  }
   if (!ready && now - madeAt > ANSWER_MS) {
     mapFailed('Map unavailable');
     map?.remove();
@@ -200,8 +244,39 @@ function watchMap() {
   }
 }
 
-export function startMap() {
+let watching = 0;
+
+/** Loads MapLibre, then makes the map. It is a large file of its own, so the clock, weather and alerts never wait for it. */
+async function loadMap() {
+  asks += 1;
+  askedAt = Date.now();
+  asking = true;
+  const mine = asks;
+  let loaded;
+  try {
+    // A browser can remember a failed address, so each new try has its own.
+    loaded = await import(/* @vite-ignore */ mine === 1 ? mapUrl : `${mapUrl}?try=${mine}`);
+  } catch (err) {
+    console.warn('map software failed', err.message);
+    if (mine !== asks || library) return;
+    asking = false;
+    mapFailed('Map unavailable');
+    return;
+  }
+  if (library) return; // an earlier try arrived first
+  library = loaded;
   // MapLibre throws when the browser has no WebGL2. The rest of the page still works.
-  if (makeMap()) setInterval(watchMap, WATCH_MS);
-  else mapFailed('This browser cannot draw the map');
+  if (makeMap()) return;
+  clearInterval(watching);
+  mapFailed('This browser cannot draw the map');
+}
+
+export function startMap() {
+  watching = setInterval(watchMap, WATCH_MS);
+  window.addEventListener('resize', () => {
+    map?.setPixelRatio(screenScale());
+    emptyAt = 0; // a larger map shows places that were not checked
+    drawSpecks();
+  });
+  loadMap();
 }

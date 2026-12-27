@@ -59,7 +59,7 @@ Run `pnpm test` before you commit. `pnpm build`, then `pnpm check`, opens the bu
 
 - **Do not rely on it for warnings.** It can be late or wrong. Use phone alerts and a weather radio.
 - Weather covers the lower 48 states.
-- Headlines are up to an hour old. GitHub sometimes runs the hourly job late.
+- Headlines are often 4 to 6 hours old. The job asks to run every hour, and GitHub skips most of those.
 - GitHub turns off the hourly job after 60 days without a change to the repository, and emails you first. Press **Enable workflow** in the Actions tab, or commit anything.
 - Weather, sky and space data come straight from the agencies to your screen, so they see your TV's internet address and roughly which area you ask about. There are no analytics.
 - Radio, video, headlines and the stock ticker belong to their owners. Keep your copy personal and noncommercial, or check their terms first.

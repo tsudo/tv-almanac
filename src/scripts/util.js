@@ -38,6 +38,12 @@ export const dateParts = (ms) => {
 export const sidebarDate = (ms) => (settings.date === 'iso' ? dateParts(ms).map((n) => String(n).padStart(2, '0')).join('-') : `${weekday(ms)} ${monthDay(ms)}`);
 export const hourOf = (ms) => Number(HOUR.format(ms));
 
+const DESIGN_WIDTH = 1536; // the screen the page was drawn for
+const PHONE_WIDTH = 760; // as in main.css
+
+/** How much larger than the design this screen is. Phones keep their own sizes. main.css has it as --scale. */
+export const screenScale = () => (window.innerWidth <= PHONE_WIDTH ? 1 : window.innerWidth / DESIGN_WIDTH);
+
 export function show(id, text, bad = false) {
   $(id).textContent = text;
   $(id).classList.toggle('bad', bad);
