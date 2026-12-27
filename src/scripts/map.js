@@ -11,10 +11,14 @@ const FRAME_MS = 700;
 const HOLD_FRAMES = 3; // pause on the newest frame
 const RADAR_MS = 5 * 60_000;
 const RADAR_LATE_MS = 15 * 60_000;
+const WATCH_MS = 10_000;
+const ANSWER_MS = 75_000; // how long the map supplier gets to answer before it is asked again
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 let map;
 let ready = false;
+let madeAt = 0;
+let unanswered = []; // parts of the map whose supplier has not said where their tiles are
 let stormShape = null;
 let stormHolds = false; // a warning on screen holds the map. A dismissed one only keeps its outline.
 let paused = false; // true while anything covers the map
@@ -30,7 +34,7 @@ const isWide = () => currentView().wide;
 /* ---------- Views ---------- */
 
 function applyView() {
-  if (!ready) return;
+  if (!ready || !map.style || !map.getSource('storm')) return; // while the graphics restart, the map has no layers
   const wide = isWide();
   const view = currentView();
   $('radar-status').hidden = !view.radar;
@@ -124,10 +128,14 @@ function mapFailed(message) {
   $('layer').hidden = true;
 }
 
-export function startMap() {
+/** Makes the map. False when the browser refused. */
+function makeMap() {
+  madeAt = Date.now();
+  unanswered = [];
+  let made;
   try {
     setWorkerUrl(workerUrl);
-    map = new GLMap({
+    made = new GLMap({
       container: 'map',
       style: 'https://tiles.openfreemap.org/styles/dark',
       ...VIEWS.metro,
@@ -138,28 +146,62 @@ export function startMap() {
       attributionControl: { compact: false },
     });
   } catch (err) {
-    // MapLibre throws here when the browser has no WebGL2. The rest of the page still works.
     console.error('map failed', err);
-    mapFailed('This browser cannot draw the map');
-    return;
+    map = null;
+    return false;
   }
+  map = made;
   map.on('error', (e) => {
     // A missing radar tile is normal: the loop skips it.
     console.warn('map error', e.sourceId ?? '', e.error?.message);
-    if (!ready) mapFailed('Map unavailable');
+    if (!ready && map === made) mapFailed('Map unavailable');
   });
   map.on('webglcontextlost', () => {
     $('radar-status').hidden = false;
     show('radar-status', 'Map stopped, restarting', true);
   });
   map.on('webglcontextrestored', () => show('radar-status', 'Map restarted'));
-  map.on('load', () => {
+  map.on('style.load', applyView); // after a graphics restart, for a warning that came during it
+  // The list of layers is enough to start on. 'load' would also wait for roads and names, so a slow supplier would hold up radar.
+  map.once('style.load', () => {
     $('layer').hidden = false;
-    const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    const { layers, sources } = map.getStyle();
+    unanswered = Object.keys(sources).filter((id) => sources[id].url).map((id) => ({ id, asked: Date.now() }));
+    const firstLabel = layers.find((l) => l.type === 'symbol')?.id;
     startRadar(firstLabel);
     map.addSource('storm', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'storm', type: 'line', source: 'storm', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 7, 5] } });
     ready = true;
     startViews(map, firstLabel, { changed: applyView });
   });
+  return true;
+}
+
+/**
+ * MapLibre asks its supplier once. After an outage at the start the map, or its roads and names, would be missing until
+ * the daily reload, so this asks again.
+ */
+function watchMap() {
+  if (document.hidden) return;
+  const now = Date.now();
+  if (!ready && now - madeAt > ANSWER_MS) {
+    mapFailed('Map unavailable');
+    map?.remove();
+    makeMap();
+    return;
+  }
+  if (!map?.style) return; // gone while the graphics restart, and put back after
+  unanswered = unanswered.filter(({ id }) => !map.getSource(id).tiles);
+  for (const part of unanswered) {
+    if (now - part.asked <= ANSWER_MS) continue;
+    part.asked = now;
+    const source = map.getSource(part.id);
+    source.setUrl(source.url);
+  }
+}
+
+export function startMap() {
+  // MapLibre throws when the browser has no WebGL2. The rest of the page still works.
+  if (makeMap()) setInterval(watchMap, WATCH_MS);
+  else mapFailed('This browser cannot draw the map');
 }

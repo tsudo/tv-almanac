@@ -24,7 +24,7 @@ export function policy({ stations, server }) {
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "manifest-src 'self'",
-    "img-src 'self' data: blob: https://mesonet.agron.iastate.edu https://tiles.openfreemap.org https://cdn.star.nesdis.noaa.gov https://sdo.gsfc.nasa.gov https://wvs.earthdata.nasa.gov",
+    "img-src 'self' data: blob: https://mesonet.agron.iastate.edu https://tiles.openfreemap.org https://cdn.star.nesdis.noaa.gov https://mapservices.weather.noaa.gov https://sdo.gsfc.nasa.gov https://wvs.earthdata.nasa.gov",
     `connect-src 'self' https://en.wikipedia.org https://cdn.star.nesdis.noaa.gov https://services.swpc.noaa.gov https://ll.thespacedevs.com https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://api.weather.gov https://www.spc.noaa.gov https://mapservices.weather.noaa.gov https://mesonet.agron.iastate.edu https://tiles.openfreemap.org${direct}`,
     `media-src ${hosts(stations) || "'none'"}`,
     'frame-src https://www.youtube-nocookie.com https://www.tradingview-widget.com https://widgets.tradingview-widget.com',

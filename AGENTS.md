@@ -5,7 +5,7 @@ A static page for a TV, built with Astro and plain JavaScript, published to GitH
 ## Rules
 
 - Most requests need only `src/config/site.js` and `src/config/colors.js`. Read the comment above a block before you change it.
-- Run `pnpm test` after every change. The messages name the entry that is wrong.
+- Run `pnpm test` after every change. The messages name the entry that is wrong. After a change to the page or the maps, also run `pnpm build` and `pnpm check`, which opens the page in a real browser.
 - The repository is public. Never add a street address, exact coordinates, a password or a key.
 - Storm warnings cannot be turned off, and a failed alert check must never look like "no alerts". Keep both true.
 - The page loads silent. Audio starts only from a button press.

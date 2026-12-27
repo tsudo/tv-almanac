@@ -39,6 +39,8 @@ jobs:
         run: |
           export BUILT="$(git log -1 --format=%cI)"
           pnpm build
+      # On every run, the hourly one too: otherwise that one would publish what this stopped an hour earlier.
+      - run: pnpm check
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

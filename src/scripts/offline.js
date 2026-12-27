@@ -31,7 +31,7 @@ export async function renewCopy() {
 
 export function startOffline() {
   if ('serviceWorker' in navigator) setTimeout(keepCopy, SETTLE_MS);
-  // Live parts retry by themselves. The map does not, so a page opened without internet starts over when it returns.
+  // Live parts retry by themselves. The map can take minutes to, so a page opened without internet starts over when it returns.
   let down = false;
   every(CHECK_MS, async () => {
     if (mapReady()) return;

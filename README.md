@@ -53,7 +53,7 @@ pnpm news
 pnpm dev
 ```
 
-Run `pnpm test` before you commit.
+Run `pnpm test` before you commit. `pnpm build`, then `pnpm check`, opens the built page in your Chrome or Edge and looks at the maps. GitHub runs both before it publishes.
 
 ## Limits
 

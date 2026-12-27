@@ -75,6 +75,7 @@ test('a new station is allowed to play without another edit', () => {
   const text = policy({ stations: [{ url: 'https://radio.test:8000/live' }], server: false });
   assert.match(text, /media-src https:\/\/radio\.test:8000;/);
   assert.match(text, /connect-src [^;]*data\.rcc-acis\.org/);
+  assert.match(text, /img-src [^;]*mapservices\.weather\.noaa\.gov/, 'rain and temperature maps load as images');
   assert.match(policy({ stations: [], server: true }), /media-src 'none';/);
   assert.doesNotMatch(policy({ stations: [], server: true }), /rcc-acis/);
 });
