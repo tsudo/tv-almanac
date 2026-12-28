@@ -211,17 +211,18 @@ describe('the built page', { concurrency: 1 }, () => {
 
   for (const [width, height] of [[320, 568], [375, 812], [430, 932], [760, 1024], [844, 390], [1536, 856]]) {
     test(`Zen and the overnight clock fit a ${width} by ${height} screen, whatever the weather`, { timeout: 300_000 }, async () => {
+      const shown = new Date().setHours(22, 58, 58); // as wide as the clock gets
       const wet = (reply) => ({ properties: { periods: reply.properties.periods.map((p) => ({ ...p, temperature: -12, probabilityOfPrecipitation: { value: 100 } })) } });
       const picture = (url) => {
         if (url.hostname !== 'api.weather.gov' || url.pathname.startsWith('/alerts/')) return null;
-        const reply = answer(url, 'Clear', Date.now());
+        const reply = answer(url, 'Clear', shown); // the report carries the page's time, or it is too old to show for most of the day
         return reply.features ? { features: [{ properties: { ...reply.features[0].properties, temperature: { value: -24.4 } } }] } : wet(reply);
       };
       const alerts = () => [{ geometry: null, properties: { ...warning().properties, event: 'Winter Weather Advisory', severity: 'Minor' } }];
       const cut = [];
       for (const zen of ['clock', 'scene']) {
         const { page } = await open({ viewport: { width, height }, picture, alerts, settings: `&zen=${zen}` });
-        await page.clock.setFixedTime(new Date(new Date().setHours(22, 58, 58))); // as wide as the clock gets
+        await page.clock.setFixedTime(shown);
         await page.goto(`${ORIGIN}${base}`);
         await mapShown(page);
         await page.waitForFunction(() => document.getElementById('temp').textContent === '-12°' || document.getElementById('temp').textContent === '\u221212°');
