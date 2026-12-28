@@ -5,6 +5,7 @@ name: Publish
 on:
   push:
     branches: [main]
+  pull_request: # builds and checks, and publishes nothing
   schedule:
     - cron: '23 * * * *' # minute 23 of every hour. '23 */3 * * *' is every three hours
   workflow_dispatch: # the "Run workflow" button
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'pages' }} # so a pull request never takes a publish's place in line
   cancel-in-progress: false
 
 jobs:
@@ -47,6 +48,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
