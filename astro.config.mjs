@@ -17,7 +17,7 @@ const offlineCopy = {
       const all = (await readdir(fileURLToPath(dir), { recursive: true, withFileTypes: true }))
         .filter((f) => f.isFile())
         .map((f) => relative(fileURLToPath(dir), join(f.parentPath, f.name)).replaceAll('\\', '/'))
-        .filter((f) => !['pictures/', 'data/', 'zips/'].some((d) => f.startsWith(d)) && f !== '_headers' && f !== '_redirects' && f !== 'sw.js')
+        .filter((f) => !['pictures/', 'data/', 'zips/'].some((d) => f.startsWith(d)) && f !== '_headers' && f !== '_redirects' && f !== 'sw.js' && f !== 'card.png')
         .sort();
       const hash = createHash('sha256');
       for (const f of all) hash.update(f).update(await readFile(new URL(f, dir)));

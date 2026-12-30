@@ -1,11 +1,14 @@
 ---
-// Title and icons shared by every page: browser tab, bookmarks and home screen shortcuts.
+// Title, icons and share picture of every page: browser tab, bookmarks, home screen shortcuts and shared links.
+// The drawings are in brand/. The share picture, public/card.png, shows the name and address of this site: a copy needs its own.
 import { BACKGROUNDS } from '../config/colors.js';
 import { SERVER, SITE, STATIONS } from '../config/site.js';
 import { colorCss, policy } from '../lib/look.js';
 import { BASE } from '../lib/storage.js';
 
 const { title } = Astro.props;
+const here = Astro.site && new URL(Astro.url.pathname, Astro.site).href;
+const card = Astro.site && new URL(`${BASE}card.png`, Astro.site).href;
 ---
 
 <meta charset="utf-8" />
@@ -18,8 +21,24 @@ const { title } = Astro.props;
 <meta name="theme-color" content={BACKGROUNDS[0].panel} />
 <title>{title}</title>
 <style is:inline set:html={colorCss()}></style>
-<link rel="icon" href={`${BASE}favicon.ico`} sizes="32x32" />
-<link rel="icon" href={`${BASE}icon.svg`} type="image/svg+xml" />
+{here && <link rel="canonical" href={here} />}
+{card && (
+  <Fragment>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={SITE.description} />
+    <meta property="og:url" content={here} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TV Fern: a quiet screen for your TV" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </Fragment>
+)}
+<link rel="icon" href={`${BASE}favicon.ico`} sizes="any" />
+<link rel="icon" href={`${BASE}favicon-32.png`} type="image/png" sizes="32x32" />
+<link rel="icon" href={`${BASE}favicon-16.png`} type="image/png" sizes="16x16" />
 <link rel="apple-touch-icon" href={`${BASE}apple-touch-icon.png`} />
 <link rel="manifest" href={`${BASE}site.webmanifest`} />
 <script is:inline src={`${BASE}start.js`} defer></script>
