@@ -1,7 +1,7 @@
 // The Earth, space and station pictures for the main frame. rotation.js decides when one shows.
 // While one is up, the sidebar takes turns between a card about it and the usual weather and headlines.
 import { CITIES } from '../config/site.js';
-import { EARTH_PICTURES, HOLIDAY_PICTURES, SPACE_PICTURES, WINTER_PICTURES } from '../config/pictures.js';
+import { EARTH_PICTURES, HOLIDAY_PICTURES, NEW_YEAR_PICTURES, SPACE_PICTURES, WINTER_PICTURES } from '../config/pictures.js';
 import { daysBetween } from '../lib/almanac.js';
 import { groundPoint, groundTrack, inSunlight, nextPass, readOrbit } from '../lib/orbit.js';
 import { CENTER, PLACE, TIME_ZONE } from '../lib/place.js';
@@ -341,6 +341,7 @@ function slides() {
     onEarth && { id: 'world', title: 'What is happening', text: key.filter(Boolean).join(' ') || `Live reports are ${feeds.quakes.missing()}.`, credit: 'USGS and NASA EONET', element: earthMap.el, card: earthCard },
     onEarth && { id: 'disk', title: disk ? `Earth at ${clock(disk)}` : 'Earth from space', text: 'The whole planet from 22,236 miles up. City lights show on the night side.', credit: 'NOAA GOES-19', kind: 'disk', src: `${FULL_DISK}?t=${Math.floor((disk ?? now) / (10 * MINUTE))}`, card: skyCard },
     season.holiday && seasonal('holiday', HOLIDAY_PICTURES, now),
+    season.newYear && seasonal('new-year', NEW_YEAR_PICTURES, now),
     isOn('station') && stationSlide(),
     onEarth && photo,
     season.winter && seasonal('winter', WINTER_PICTURES, now),

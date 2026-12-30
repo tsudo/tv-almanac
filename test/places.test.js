@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
-import { EARTH_PICTURES, HOLIDAY_PICTURES, SPACE_PICTURES, WINTER_PICTURES } from '../src/config/pictures.js';
+import { EARTH_PICTURES, HOLIDAY_PICTURES, NEW_YEAR_PICTURES, SPACE_PICTURES, WINTER_PICTURES } from '../src/config/pictures.js';
 import { auroraKp, auroraText, outlineOn, position, solarStorm, describePass, hourlyPicture, milesBetween, peakKp, photoDate, photoUrl, pictureFor, planetsText, quakePlace, readEvents, readLaunches, readQuakes, seasonOf, skyAt, whereOn } from '../src/lib/places.js';
 import { loadStation } from '../src/worker/space.js';
 
 const NOW = Date.parse('2026-12-23T04:00:00Z');
 
 test('every listed picture has a file and a credit', () => {
-  for (const p of [...SPACE_PICTURES, ...EARTH_PICTURES, ...WINTER_PICTURES, ...HOLIDAY_PICTURES]) {
+  for (const p of [...SPACE_PICTURES, ...EARTH_PICTURES, ...WINTER_PICTURES, ...HOLIDAY_PICTURES, ...NEW_YEAR_PICTURES]) {
     assert.ok(existsSync(new URL(`../public/pictures/${p.id}.jpg`, import.meta.url)), p.id);
     assert.ok(p.title && p.text && p.credit, p.id);
   }
@@ -16,11 +16,11 @@ test('every listed picture has a file and a credit', () => {
 });
 
 test('seasonal photos are small enough, change each hour and keep to their dates', () => {
-  for (const p of [...WINTER_PICTURES, ...HOLIDAY_PICTURES]) assert.ok(statSync(new URL(`../public/pictures/${p.id}.jpg`, import.meta.url)).size < 450_000, p.id);
+  for (const p of [...WINTER_PICTURES, ...HOLIDAY_PICTURES, ...NEW_YEAR_PICTURES]) assert.ok(statSync(new URL(`../public/pictures/${p.id}.jpg`, import.meta.url)).size < 450_000, p.id);
   const day = Array.from({ length: WINTER_PICTURES.length }, (_, i) => hourlyPicture(WINTER_PICTURES, NOW + i * 3600_000).id);
   assert.equal(new Set(day).size, WINTER_PICTURES.length);
   const on = (m, d) => Object.values(seasonOf([2026, m, d]));
-  assert.deepEqual([on(11, 30), on(12, 1), on(12, 25), on(12, 26), on(1, 1), on(2, 28), on(3, 1)], [[false, false], [true, true], [true, true], [true, false], [true, false], [true, false], [false, false]]);
+  assert.deepEqual([on(11, 30), on(12, 1), on(12, 25), on(12, 26), on(1, 2), on(1, 3), on(2, 28), on(3, 1)], [[false, false, false], [true, true, false], [true, true, false], [true, false, true], [true, false, true], [true, false, false], [true, false, false], [false, false, false]]);
 });
 
 test('the daily picture changes each day and wraps around', () => {
