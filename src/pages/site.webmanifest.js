@@ -10,5 +10,8 @@ export const GET = () => new Response(JSON.stringify({
   display: 'fullscreen',
   background_color: BACKGROUNDS[0].bg,
   theme_color: BACKGROUNDS[0].panel,
-  icons: [192, 512].map((n) => ({ src: `${BASE}icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })),
+  icons: [
+    ...[192, 512].map((n) => ({ src: `${BASE}icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })),
+    { src: `${BASE}icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
 }));
