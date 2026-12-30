@@ -1,4 +1,4 @@
-// The Christmas card, December 1 to January 1: [kind, headline, text], one at a time in this order, then around again.
+// The Christmas card, December 1 to 25: [kind, headline, text], one at a time in this order, then around again.
 // A 'fact' was checked against the source beside it. 'Lore' is a story people tell, and its text says so.
 export const CHRISTMAS = [
   ['fact', 'Jingle Bells in space', 'In December 1965 the Gemini 6 crew played it on a harmonica and small bells. It was the first song played in space.'], // guinnessworldrecords.com, airandspace.si.edu

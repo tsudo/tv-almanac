@@ -12,8 +12,8 @@ export const pictureFor = (list, [y, m, d]) => list[Math.floor(Date.UTC(y, m - 1
 /** A new picture every hour. */
 export const hourlyPicture = (list, now) => list[Math.floor(now / 3600_000) % list.length];
 
-/** Which seasonal photos fit a date, [year, month, day]. Winter is the northern one. */
-export const seasonOf = ([, m, d]) => ({ winter: m === 12 || m <= 2, holiday: m === 12 || (m === 1 && d === 1) });
+/** Which seasonal photos fit a date, [year, month, day]. Winter is the northern one, and the holidays end with Christmas Day. */
+export const seasonOf = ([, m, d]) => ({ winter: m === 12 || m <= 2, holiday: m === 12 && d <= 25 });
 
 /* ---------- Space ---------- */
 

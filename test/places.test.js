@@ -20,7 +20,7 @@ test('seasonal photos are small enough, change each hour and keep to their dates
   const day = Array.from({ length: WINTER_PICTURES.length }, (_, i) => hourlyPicture(WINTER_PICTURES, NOW + i * 3600_000).id);
   assert.equal(new Set(day).size, WINTER_PICTURES.length);
   const on = (m, d) => Object.values(seasonOf([2026, m, d]));
-  assert.deepEqual([on(11, 30), on(12, 1), on(1, 1), on(1, 2), on(2, 28), on(3, 1)], [[false, false], [true, true], [true, true], [true, false], [true, false], [false, false]]);
+  assert.deepEqual([on(11, 30), on(12, 1), on(12, 25), on(12, 26), on(1, 1), on(2, 28), on(3, 1)], [[false, false], [true, true], [true, true], [true, false], [true, false], [true, false], [false, false]]);
 });
 
 test('the daily picture changes each day and wraps around', () => {
