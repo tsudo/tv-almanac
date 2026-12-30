@@ -24,7 +24,7 @@ export const GROUPS = [
       { id: 'station', label: 'Space station', choices: ON_OFF },
       { id: 'sky', label: 'Sky charts', note: 'Sun, Moon, planets, stars, seasons and holiday countdowns.', choices: ON_OFF },
       { id: 'cities', label: 'World clock', choices: ON_OFF },
-      { id: 'winter', label: 'Winter and holiday pictures', note: 'Snow from December to February, and holiday scenes until December 25.', choices: ON_OFF },
+      { id: 'winter', label: 'Winter and holiday pictures', note: 'Snow from December to February, and holiday scenes until December 25, then New Year’s until January 2.', choices: ON_OFF },
       { id: 'santa', label: 'Santa tracker', note: 'December 23 to 25.', choices: ON_OFF },
     ],
   },

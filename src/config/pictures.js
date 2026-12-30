@@ -1,4 +1,4 @@
-// From public/pictures, in this order: one a day for the Space and Earth views, one an hour for winter and the holidays.
+// From public/pictures, in this order: one a day for the Space and Earth views, one an hour for winter, the holidays and New Year’s.
 // Screens keep each file for good, so a replacement photo needs a new name.
 // NASA material is free to reuse with credit. Check the credit line on images.nasa.gov before adding one.
 
@@ -48,6 +48,14 @@ export const WINTER_PICTURES = [
   { id: 'winter-lake-louise', title: 'Near Lake Louise, Canada', text: 'A creek winds between snowbanks in Banff National Park.', credit: 'Rschroeder1985' },
   { id: 'winter-geyser-bison', title: 'Bison in the Lower Geyser Basin', text: 'Steam rises from the hot ground behind them in Yellowstone.', credit: 'NPS/Jacob W. Frank' },
   { id: 'winter-forest', title: 'Winter forest', text: 'Bare trees coated in ice and snow.', credit: 'Jean Beaufort' },
+  { id: 'winter-electric-peak', title: 'Bison below Electric Peak', text: 'Sunrise in Yellowstone National Park.', credit: 'NPS/Jacob W. Frank' },
+  { id: 'winter-elk', title: 'Bull elk, Madison River', text: 'Resting in the snow in Yellowstone.', credit: 'NPS/Jacob W. Frank' },
+  { id: 'winter-chickadee', title: 'Black-capped chickadee', text: 'In a snowy red pine in St. Louis County, Minnesota. It was eating the snow.', credit: 'Courtney Celley/USFWS' },
+  { id: 'winter-cabin', title: 'A cabin at night, Alaska', text: 'A public use cabin with its windows lit.', credit: 'Lisa Hupp/USFWS' },
+  { id: 'winter-kootenai', title: 'Kootenai National Wildlife Refuge', text: 'Frost and snow in northern Idaho, December 2021.', credit: 'Sara Straub/USFWS' },
+  { id: 'winter-crater-lake', title: 'Crater Lake, Oregon', text: 'Wizard Island under snow, seen from near North Junction.', credit: 'National Park Service' },
+  { id: 'winter-flathead', title: 'Middle Fork of the Flathead River', text: 'At the edge of Glacier National Park, Montana.', credit: 'National Park Service' },
+  { id: 'winter-lake-ice', title: 'Ice on Lake McDonald', text: 'In Glacier National Park, Montana.', credit: 'National Park Service' },
 ];
 
 /** December 1 to 25. */
@@ -58,4 +66,13 @@ export const HOLIDAY_PICTURES = [
   { id: 'holiday-berlin', title: 'Christmas market, Berlin', text: 'A Ferris wheel lights up the city center, December 2025.', credit: 'Leonhard Lenz' },
   { id: 'holiday-ornaments', title: 'Ornaments in Dresden', text: 'Painted hearts and Santas at a Christmas market, 2016.', credit: 'Hjnitschke' },
   { id: 'holiday-sweets', title: 'Sweet stall in Dresden', text: 'Gingerbread hearts and candy at a Christmas market, 2016.', credit: 'Hjnitschke' },
+];
+
+/** December 26 to January 2. Cairo is also one of the Earth pictures. */
+export const NEW_YEAR_PICTURES = [
+  { id: 'newyear-oulu-pink', title: 'New Year’s Eve in Oulu, Finland', text: 'Fireworks on December 31, 2012.', credit: 'Estormiz' },
+  EARTH_PICTURES.find(({ id }) => id === 'cairo'),
+  { id: 'newyear-sparks', title: 'Night sparks', text: 'A circle of sparks on a mountain bridge.', credit: 'Federico Bottos' },
+  { id: 'newyear-new-york', title: 'New York at night', text: 'The city and its suburbs from the space station, December 20, 2025.', credit: 'NASA' },
+  { id: 'newyear-oulu-gold', title: 'New Year’s Eve in Oulu, Finland', text: 'Fireworks on December 31, 2015.', credit: 'Estormiz' },
 ];
