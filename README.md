@@ -30,7 +30,8 @@ Each file explains itself: a comment above every block says what it does, what v
 | Daily and seasonal pictures | `src/config/pictures.js`, and the files in `public/pictures` |
 | Word of the day | `src/config/words.js` |
 | Christmas facts and lore | `src/config/christmas.js` |
-| Icon | `public/icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` and `favicon.ico` |
+| Icon | In `public`: `favicon.ico`, `favicon-16.png`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `apple-touch-icon.png`. The drawings are in `brand` |
+| Picture that shows when somebody shares your link | `public/card.png`, 1200 by 630. It shows TV Fern's name and address, so make your own, and change its description in `src/components/PageHead.astro` |
 | How often headlines update | `.github/workflows/publish.yml` |
 
 Three common changes:
