@@ -1,6 +1,7 @@
 ---
 // Title, icons and share picture of every page: browser tab, bookmarks, home screen shortcuts and shared links.
-// The drawings are in brand/. The share picture, public/card.png, shows the name and address of this site: a copy needs its own.
+// The drawings are in brand/. The share picture is set in src/config/card.js.
+import { CARD } from '../config/card.js';
 import { BACKGROUNDS } from '../config/colors.js';
 import { SERVER, SITE, STATIONS } from '../config/site.js';
 import { colorCss, policy } from '../lib/look.js';
@@ -8,7 +9,7 @@ import { BASE } from '../lib/storage.js';
 
 const { title } = Astro.props;
 const here = Astro.site && new URL(Astro.url.pathname, Astro.site).href;
-const card = Astro.site && new URL(`${BASE}card.png`, Astro.site).href;
+const card = Astro.site?.hostname === CARD.host && new URL(`${BASE}card.png`, Astro.site).href;
 ---
 
 <meta charset="utf-8" />
@@ -22,17 +23,21 @@ const card = Astro.site && new URL(`${BASE}card.png`, Astro.site).href;
 <title>{title}</title>
 <style is:inline set:html={colorCss()}></style>
 {here && <link rel="canonical" href={here} />}
-{card && (
+{here && (
   <Fragment>
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={SITE.description} />
     <meta property="og:url" content={here} />
     <meta property="og:site_name" content={SITE.name} />
+  </Fragment>
+)}
+{card && (
+  <Fragment>
     <meta property="og:image" content={card} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="TV Fern: a quiet screen for your TV" />
+    <meta property="og:image:alt" content={CARD.text} />
     <meta name="twitter:card" content="summary_large_image" />
   </Fragment>
 )}
