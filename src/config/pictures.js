@@ -50,7 +50,7 @@ export const WINTER_PICTURES = [
   { id: 'winter-forest', title: 'Winter forest', text: 'Bare trees coated in ice and snow.', credit: 'Jean Beaufort' },
 ];
 
-/** December 1 to January 1. */
+/** December 1 to 25. */
 export const HOLIDAY_PICTURES = [
   { id: 'holiday-nutcrackers', title: 'Nutcrackers in Dresden', text: 'On a stall at a Christmas market in Germany, 2016.', credit: 'Hjnitschke' },
   { id: 'holiday-college-walk', title: 'College Walk, New York', text: 'Trees wrapped in lights at Columbia University.', credit: 'Jim.henderson' },
