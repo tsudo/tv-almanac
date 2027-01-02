@@ -16,9 +16,10 @@ const hosts = (list) => [...new Set(list.map((s) => new URL(s.url).origin))].joi
 /**
  * The browser blocks every address that is not listed here. Audio hosts come from STATIONS, so a new station needs no other edit.
  * `server` is true when the page has its own server for headlines, scores and records.
+ * TradingView and ESPN are listed only while config/site.js names stocks or teams, so a page without them cannot reach either.
  */
-export function policy({ stations, server }) {
-  const direct = server ? '' : ' https://data.rcc-acis.org https://celestrak.org https://site.api.espn.com';
+export function policy({ stations, server, stocks = [], sports = [] }) {
+  const direct = server ? '' : ` https://data.rcc-acis.org https://celestrak.org${sports.length ? ' https://site.api.espn.com' : ''}`;
   return [
     "default-src 'none'",
     "script-src 'self'",
@@ -28,7 +29,7 @@ export function policy({ stations, server }) {
     `img-src 'self' data: blob: ${IEM} https://tiles.openfreemap.org https://cdn.star.nesdis.noaa.gov https://mapservices.weather.noaa.gov https://sdo.gsfc.nasa.gov https://wvs.earthdata.nasa.gov`,
     `connect-src 'self' https://en.wikipedia.org https://cdn.star.nesdis.noaa.gov https://services.swpc.noaa.gov https://ll.thespacedevs.com https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://api.weather.gov https://www.spc.noaa.gov https://mapservices.weather.noaa.gov ${IEM} https://tiles.openfreemap.org${direct}`,
     `media-src ${hosts(stations) || "'none'"}`,
-    'frame-src https://www.youtube-nocookie.com https://www.tradingview-widget.com https://widgets.tradingview-widget.com',
+    `frame-src https://www.youtube-nocookie.com${stocks.length ? ' https://www.tradingview-widget.com https://widgets.tradingview-widget.com' : ''}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');

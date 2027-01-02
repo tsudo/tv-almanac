@@ -3,7 +3,7 @@
 // The drawings are in brand/. The share picture is set in src/config/card.js.
 import { CARD } from '../config/card.js';
 import { BACKGROUNDS } from '../config/colors.js';
-import { SERVER, SITE, STATIONS } from '../config/site.js';
+import { SERVER, SITE, SPORTS, STATIONS, STOCKS } from '../config/site.js';
 import { colorCss, policy } from '../lib/look.js';
 import { BASE } from '../lib/storage.js';
 
@@ -13,7 +13,7 @@ const card = Astro.site?.hostname === CARD.host && new URL(`${BASE}card.png`, As
 ---
 
 <meta charset="utf-8" />
-{!SERVER && <meta http-equiv="Content-Security-Policy" content={policy({ stations: STATIONS, server: false })} />}
+{!SERVER && <meta http-equiv="Content-Security-Policy" content={policy({ stations: STATIONS, server: false, stocks: STOCKS, sports: SPORTS })} />}
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 {!SITE.searchable && <meta name="robots" content="noindex" />}
 <meta name="description" content={SITE.description} />

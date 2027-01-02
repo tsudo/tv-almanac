@@ -90,6 +90,16 @@ test('a new station is allowed to play without another edit', () => {
   assert.doesNotMatch(policy({ stations: [], server: true }), /rcc-acis/);
 });
 
+test('TradingView and ESPN are allowed only on a page that shows stocks or teams', () => {
+  const rules = (more) => policy({ stations: [], server: false, ...more });
+  assert.doesNotMatch(rules({ stocks: [], sports: [] }), /tradingview|espn/i);
+  assert.doesNotMatch(rules({}), /tradingview|espn/i);
+  assert.match(rules({ stocks: [{}], sports: [] }), /frame-src [^;]*tradingview-widget\.com/);
+  assert.doesNotMatch(rules({ stocks: [{}], sports: [] }), /espn/i);
+  assert.match(rules({ stocks: [], sports: [{}] }), /connect-src [^;]*site\.api\.espn\.com/);
+  assert.doesNotMatch(rules({ stocks: [], sports: [{}] }), /tradingview/i);
+});
+
 /* ---------- ZIP codes ---------- */
 
 const POINT = { properties: {

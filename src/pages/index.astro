@@ -145,7 +145,7 @@ const ticker = `https://www.tradingview-widget.com/embed-widget/ticker-tape/?loc
         </section>
       </aside>
 
-      <div id="ticker-box" hidden><iframe id="ticker" tabindex="-1" data-src={ticker} title="Stock prices from TradingView" sandbox="allow-scripts allow-same-origin allow-popups"></iframe></div>
+      {STOCKS.length > 0 && <div id="ticker-box" hidden><iframe id="ticker" tabindex="-1" data-src={ticker} title="Stock prices from TradingView" sandbox="allow-scripts allow-same-origin allow-popups"></iframe></div>}
     </main>
     <div id="night"><time id="night-clock"></time><p id="night-note"></p></div>
     <script src="../scripts/main.js"></script>

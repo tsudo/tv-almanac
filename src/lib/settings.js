@@ -16,7 +16,7 @@ export const GROUPS = [
     name: 'Main frame',
     settings: [
       { id: 'frame', label: 'What it shows', note: 'The full rotation adds other weather maps and everything turned on below.', choices: [['all', 'Full rotation'], ['fixed', 'Radar only']] },
-      { id: 'editions', label: 'Time of day', note: 'Daytime favors the forecast, and evenings tonight’s sky and games.', choices: [['on', 'Follow the day'], ['off', 'Same all day']] },
+      { id: 'editions', label: 'Time of day', note: `Daytime favors the forecast, and evenings tonight’s sky${SPORTS.length ? ' and games' : ''}.`, choices: [['on', 'Follow the day'], ['off', 'Same all day']] },
       { id: 'moments', label: 'Moments', note: `A line below the map shortly before a space station pass, ${SPORTS.length ? `a ${TEAM} game, ` : ''}a rocket launch, sunset or a freeze.`, choices: ON_OFF },
       { id: 'hours', label: 'Forecast charts', note: 'The next 24 hours, the week ahead, today against the record, and rain by month.', choices: ON_OFF },
       { id: 'earth', label: 'Earth pictures', choices: ON_OFF },
@@ -42,7 +42,7 @@ export const GROUPS = [
     ],
   },
   {
-    name: 'Sidebar and ticker',
+    name: STOCKS.length ? 'Sidebar and ticker' : 'Sidebar',
     settings: [
       { id: 'advice', label: 'Day in a line', note: 'What the day will be like, in turn beside the temperature.', choices: ON_OFF },
       { id: 'row', label: 'Forecast row', note: 'Below the current weather.', choices: [['both', 'Days, then hours'], ['days', 'Days only']] },

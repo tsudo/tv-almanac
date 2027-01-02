@@ -6,7 +6,8 @@ import { difference } from '../src/lib/zones.js';
 import { CHRISTMAS } from '../src/config/christmas.js';
 import { WORDS } from '../src/config/words.js';
 import { readHistory, turnOf, wordOn } from '../src/lib/daily.js';
-import { isLink, readSettings, SETTINGS, writeSettings } from '../src/lib/settings.js';
+import { SPORTS, STOCKS } from '../src/config/site.js';
+import { GROUPS, isLink, readSettings, SETTINGS, writeSettings } from '../src/lib/settings.js';
 
 test('settings survive a trip through a link', () => {
   const values = { ...readSettings(''), time: '12', advice: 'off', night: 'dim' };
@@ -21,6 +22,15 @@ test('bad or missing settings become the defaults', () => {
   assert.deepEqual(readSettings(null), defaults);
   assert.deepEqual(readSettings('s=1&time=99&advice=<b>&alerts=off'), defaults);
   assert.equal(isLink('?utm=1'), false);
+});
+
+test('stocks and teams have a switch only where the page shows them', () => {
+  const asked = readSettings('s=1&stocks=on&sports=on');
+  assert.equal(asked.stocks, STOCKS.length ? 'on' : undefined, 'an old link must not bring the ticker back');
+  assert.equal(asked.sports, SPORTS.length ? 'on' : undefined, 'an old link must not bring the games back');
+  const words = GROUPS.map((g) => [g.name, ...g.settings.map((s) => `${s.label} ${s.note ?? ''}`)]).flat().join('\n');
+  assert.equal(/ticker/i.test(words), STOCKS.length > 0);
+  assert.equal(/game/i.test(words), SPORTS.length > 0);
 });
 
 test('time differences follow each place\'s own daylight saving dates', () => {
