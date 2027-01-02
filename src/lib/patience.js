@@ -5,7 +5,7 @@ const MOST_MS = 8 * 60_000; // no longer, or the radar stays away long after its
 
 /**
  * Keeps one wait for each name: 1 minute after the first failure, then 2, 4 and 8. The first success ends it.
- * Each map tile has its own, so one refused tile does not hold up the others, nor a warned area that was not asked for yet.
+ * Each map tile has its own, so one refused tile does not hold up the others.
  */
 export function patience() {
   const waits = new Map();
@@ -18,5 +18,11 @@ export function patience() {
       waits.set(name, { wait, until: now + wait });
     },
     worked: (name) => waits.delete(name),
+    /** Ends every wait. True when there was one. */
+    forgive() {
+      const some = waits.size > 0;
+      waits.clear();
+      return some;
+    },
   };
 }

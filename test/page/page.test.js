@@ -552,7 +552,7 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.ok(await soon(page, 30, async () => /^\d\d:\d\d$/.test(await textOf(page, 'layer-note'))), `it says: ${await textOf(page, 'layer-note')}`);
   });
 
-  test('a radar tile that is refused is asked for less and less often, and a warned area is still asked for at once', { timeout: 600_000 }, async () => {
+  test('a radar tile that is refused is asked for less and less often, and a new warning asks at once', { timeout: 600_000 }, async () => {
     let alerts = [];
     let pageTime = 0;
     const asked = new Map(); // tile address: the page's times
@@ -572,12 +572,17 @@ describe('the built page', { concurrency: 1 }, () => {
       if (turn++ % 6 === 0) await page.evaluate(() => document.getElementById('next').click()); // so the radar is back every minute
       return false;
     });
-    const most = Math.max(...[...asked.values()].map((times) => times.length));
-    assert.ok(most <= 6, `one tile was asked for ${most} times in 20 minutes: ${JSON.stringify([...asked].find(([, times]) => times.length === most))}`);
+    // A view that comes back during an update asks twice at the same moment, which counts as once.
+    const rounds = (times) => times.filter((at, i) => i === 0 || at - times[i - 1] > 30_000).length;
+    const most = Math.max(...[...asked.values()].map(rounds));
+    assert.ok(most <= 6, `one tile was asked for ${most} times in 20 minutes: ${JSON.stringify([...asked].find(([, times]) => rounds(times) === most))}`);
     assert.ok(most >= 3, 'a tile was given up for good');
-    const before = new Set(asked.keys());
+    // Refused 5 times and last asked for under 6 minutes ago: these wait 8 minutes, so they are not due for 2 more.
+    const known = new Set(asked.keys());
+    const held = new Map([...asked].filter(([, times]) => rounds(times) >= 5 && pageTime - times.at(-1) < 6 * 60_000).map(([name, times]) => [name, times.length]));
+    assert.ok(held.size > 0, 'no tile waits 8 minutes');
     alerts = [warning()];
-    assert.ok(await soon(page, 120, async () => await tick() || [...asked.keys()].some((name) => !before.has(name))), 'the warned area was held back');
+    assert.ok(await soon(page, 90, async () => await tick() || [...asked].some(([name, times]) => !known.has(name) || times.length > (held.get(name) ?? Infinity))), 'the radar was held back during a warning');
   });
 
   for (const [name, more] of [

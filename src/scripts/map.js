@@ -81,9 +81,11 @@ function applyView() {
 /** Outline a warned area if it has a shape, and move to it while the warning holds the screen. */
 export function showStorm(geometry, holds) {
   if (holds === stormHolds && JSON.stringify(geometry) === JSON.stringify(stormShape)) return;
+  const begins = holds && !stormHolds;
   stormShape = geometry;
   stormHolds = holds;
   applyView();
+  if (begins && refusals.forgive()) updateRadar(); // a new warning is worth one more try at once
 }
 
 /** Stop the radar loop while the map is out of sight, and its downloads under Zen or the overnight clock. */

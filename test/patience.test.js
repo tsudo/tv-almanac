@@ -34,6 +34,14 @@ test('a success ends the wait, and the next failure starts at 1 minute again', (
   assert.equal(waits.waiting('tile', 3 * MINUTE), false);
 });
 
+test('all waits can be ended at once', () => {
+  const waits = patience();
+  assert.equal(waits.forgive(), false);
+  waits.failed('tile', 0);
+  assert.equal(waits.forgive(), true);
+  assert.equal(waits.waiting('tile', 1), false);
+});
+
 test('one that fails does not hold up another', () => {
   const waits = patience();
   waits.failed('tile', 0);
