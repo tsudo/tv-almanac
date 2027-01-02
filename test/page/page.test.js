@@ -63,6 +63,7 @@ function answer({ hostname, pathname, href }, sky, now) {
   if (hostname === 'mesonet.agron.iastate.edu') return null; // it sends tiles on to iem.weather.im, which a browser refuses
   if (pathname.includes('/tile.py/')) return /nexrad|q2-|lcref-/.test(href) ? CLEAR : MAGENTA;
   if (hostname === 'mapservices.weather.noaa.gov' && pathname.endsWith('/export')) return MAGENTA;
+  if (/\/(spcwatch\.py|spc_mcd\.geojson)$/.test(pathname)) return { features: [] }; // no storm watches anywhere
   if (hostname === 'iem.weather.im' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(now), end_valid: iso(now) } };
   return null;
 }
@@ -463,6 +464,121 @@ describe('the built page', { concurrency: 1 }, () => {
       }), `it says: ${await radarSays(page)}`);
     });
   }
+
+  const isList = ({ pathname }) => /spcwatch\.py|spc_mcd\.geojson/.test(pathname);
+  const textOf = (page, id) => page.locator(`#${id}`).evaluate((el) => `${el.textContent}${el.classList.contains('bad') ? ' (fault)' : ''}`);
+
+  /** Presses Next until a map has its turn. */
+  async function goTo(page, title) {
+    for (let i = 0; i < 15; i += 1) {
+      if (await textOf(page, 'layer-title') === title) return true;
+      await page.evaluate(() => document.getElementById('next').click());
+      await pass(page, 5);
+    }
+    return false;
+  }
+
+  test('a list of storm watches that cannot be loaded says so on every view, and never reads as no watch', { timeout: 300_000 }, async () => {
+    let source = 'fail';
+    const { page, faults } = await open({ supplier: (url) => (isList(url) ? source : 'ok') });
+    await start(page);
+    assert.ok(await soon(page, 60, async () => await textOf(page, 'watch-status') === 'Storm watches unavailable (fault)'), `it says: ${await textOf(page, 'watch-status')}`);
+    assert.ok(await page.locator('#watch-status').isVisible());
+    assert.ok(await goTo(page, 'Watches and discussions'), 'the failed list never took its turn');
+    assert.equal(await textOf(page, 'layer-note'), 'Storm watches unavailable (fault)');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/watches-fail.png` });
+    await page.setViewportSize({ width: 320, height: 568 });
+    const cut = await page.evaluate(() => {
+      const radar = document.getElementById('radar-status');
+      Object.assign(radar, { hidden: false, textContent: 'Radar unavailable' }); // both faults at once, on the smallest phone
+      const strip = document.querySelector('.map-status').getBoundingClientRect();
+      return ['radar-status', 'watch-status'].filter((id) => {
+        const { left, right, bottom } = document.getElementById(id).getBoundingClientRect();
+        return left < 0 || right > Math.min(innerWidth, strip.right) + 1 || bottom > strip.bottom + 1;
+      });
+    });
+    assert.deepEqual(cut, [], 'cut off on a small phone');
+    source = 'ok';
+    assert.ok(await soon(page, 6 * 60, async () => await textOf(page, 'watch-status') === ''), 'it still says so after the list came back');
+    assert.ok(await soon(page, 5, async () => await textOf(page, 'layer-title') !== 'Watches and discussions'), 'an empty list kept its turn');
+    assert.deepEqual(faults, []);
+  });
+
+  test('a watch that is known stays up when the list fails later, and a failed list of discussions does not hide it', { timeout: 300_000 }, async () => {
+    const country = { type: 'Polygon', coordinates: [[[-125, 24], [-66, 24], [-66, 50], [-125, 50], [-125, 24]]] }; // near every place
+    const watch = { features: [{ geometry: country, properties: { type: 'TOR', number: 12, expire: iso(Date.now() + 5 * HOUR) } }] };
+    let source = 'ok';
+    const { page } = await open({ supplier: ({ pathname }) => (/spc_mcd/.test(pathname) ? 'fail' : /spcwatch/.test(pathname) ? source : 'ok'), picture: (url) => (isList(url) ? watch : null) });
+    await start(page);
+    assert.ok(await soon(page, 60, async () => await textOf(page, 'watch-status') === 'Storm discussions unavailable (fault)'), `it says: ${await textOf(page, 'watch-status')}`);
+    assert.ok(await goTo(page, 'Watches and discussions'), 'the watch never took its turn');
+    await page.evaluate(() => document.getElementById('hold').click());
+    const note = await textOf(page, 'layer-note');
+    assert.match(note, /tornado watch 12 until/);
+    source = 'fail';
+    assert.ok(await soon(page, 12 * 60, async () => await textOf(page, 'watch-status') === 'Storm watches unavailable (fault)'), 'the failure is not named');
+    assert.equal(await textOf(page, 'layer-note'), note);
+  });
+
+  for (const [name, doing, says] of [['fail', 'fail', 'Satellite unavailable (fault)'], ['never answer', 'hang', 'Satellite unavailable (fault)'], ['fail in one place', 'some', 'Satellite incomplete (fault)']]) {
+    test(`when satellite tiles ${name}, no time stands over the map`, { timeout: 300_000 }, async () => {
+      let hole;
+      const { page } = await open({ supplier: (url) => {
+        if (!url.pathname.includes('/goes_east')) return 'ok';
+        if (doing !== 'some') return doing;
+        hole ??= url.pathname;
+        return url.pathname === hole ? 'fail' : 'ok';
+      } });
+      await start(page);
+      assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+      assert.ok(await goTo(page, 'Satellite'), 'the satellite never took its turn');
+      await page.evaluate(() => document.getElementById('hold').click());
+      const said = new Set();
+      assert.ok(await soon(page, 60, async () => {
+        said.add(await textOf(page, 'layer-note'));
+        return said.has(says);
+      }), `it says: ${[...said].join(', ')}`);
+      assert.deepEqual([...said].filter((text) => /\d/.test(text)), [], 'a time was shown without the whole picture');
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/satellite-${doing}.png` });
+    });
+  }
+
+  test('a satellite picture that is there gives its time', { timeout: 300_000 }, async () => {
+    const { page } = await open();
+    await start(page);
+    assert.ok(await soon(page, 60, () => page.locator('#layer').isVisible()), 'no map');
+    assert.ok(await goTo(page, 'Satellite'), 'the satellite never took its turn');
+    await page.evaluate(() => document.getElementById('hold').click());
+    assert.ok(await soon(page, 30, async () => /^\d\d:\d\d$/.test(await textOf(page, 'layer-note'))), `it says: ${await textOf(page, 'layer-note')}`);
+  });
+
+  test('a radar tile that is refused is asked for less and less often, and a warned area is still asked for at once', { timeout: 600_000 }, async () => {
+    let alerts = [];
+    let pageTime = 0;
+    const asked = new Map(); // tile address: the page's times
+    const { page } = await open({ viewport: { width: 640, height: 360 }, sky: () => 'Light Rain', alerts: () => alerts, supplier: (url) => {
+      if (!isRadar(url)) return 'ok';
+      asked.set(url.pathname, [...asked.get(url.pathname) ?? [], pageTime]);
+      return 'fail';
+    } });
+    await start(page);
+    const tick = async () => {
+      pageTime = await page.evaluate(() => Date.now());
+      return false;
+    };
+    let turn = 0;
+    await pass(page, 20 * 60, async () => {
+      await tick();
+      if (turn++ % 6 === 0) await page.evaluate(() => document.getElementById('next').click()); // so the radar is back every minute
+      return false;
+    });
+    const most = Math.max(...[...asked.values()].map((times) => times.length));
+    assert.ok(most <= 6, `one tile was asked for ${most} times in 20 minutes: ${JSON.stringify([...asked].find(([, times]) => times.length === most))}`);
+    assert.ok(most >= 3, 'a tile was given up for good');
+    const before = new Set(asked.keys());
+    alerts = [warning()];
+    assert.ok(await soon(page, 120, async () => await tick() || [...asked.keys()].some((name) => !before.has(name))), 'the warned area was held back');
+  });
 
   for (const [name, more] of [
     ['fails', { supplier: ({ href }) => (href.includes('lcref-') ? 'fail' : 'ok') }],

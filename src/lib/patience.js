@@ -1,0 +1,22 @@
+// How long to leave something alone that keeps failing. No page or network code here, so all of it is tested.
+
+const FIRST_MS = 60_000;
+const MOST_MS = 8 * 60_000; // no longer, or the radar stays away long after its source is back
+
+/**
+ * Keeps one wait for each name: 1 minute after the first failure, then 2, 4 and 8. The first success ends it.
+ * Each map tile has its own, so one refused tile does not hold up the others, nor a warned area that was not asked for yet.
+ */
+export function patience() {
+  const waits = new Map();
+  const waiting = (name, now) => now < (waits.get(name)?.until ?? 0);
+  return {
+    waiting,
+    failed(name, now) {
+      if (waiting(name, now)) return; // it was held back, not refused again
+      const wait = Math.min(2 * (waits.get(name)?.wait ?? FIRST_MS / 2), MOST_MS);
+      waits.set(name, { wait, until: now + wait });
+    },
+    worked: (name) => waits.delete(name),
+  };
+}

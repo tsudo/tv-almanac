@@ -447,7 +447,8 @@ body.night:not(.storm-mode)::after { content: ''; position: fixed; inset: 0; z-i
   main { display: block; height: auto; }
   .stage { height: 60vh; }
   #layer { top: 4.4rem; max-width: calc(100% - 1.6rem); } /* below the buttons: a phone has no room beside them */
-  .strip { flex-wrap: wrap; }
+  .strip, .map-status { flex-wrap: wrap; }
+  .map-status { gap: 0 var(--s5); }
   aside { border-left: 0; }
   #headlines { flex-flow: column; }
   #daily { flex-wrap: wrap; gap: var(--s4); }

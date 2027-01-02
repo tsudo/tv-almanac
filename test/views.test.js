@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inside, nextMap, nextStep, readOutlook, readWatches, riskAt, shareColored, tileAt, isNearby, turnTakers } from '../src/lib/views.js';
+import { inside, nextMap, nextStep, readDiscussions, readOutlook, readWatches, riskAt, shareColored, tileAt, isNearby, turnTakers } from '../src/lib/views.js';
 
 const NOW = Date.parse('2026-12-23T03:00:00Z');
 const LITTLE_ROCK = [-92.29, 34.75];
@@ -47,14 +47,15 @@ test('a quiet outlook is empty, an expired one is dropped and a bad reply throws
   assert.throws(() => readOutlook({}, NOW), TypeError);
 });
 
-test('expired watches drop off, and watches draw above discussions', () => {
+test('expired watches drop off, and a bad list throws', () => {
   const geometry = { type: 'MultiPolygon', coordinates: [[box(-94, 33, -91, 36)]] };
-  const list = readWatches(
-    { features: [{ geometry, properties: { type: 'TOR', number: 734, expire: '2026-12-23T08:00:00Z' } }, { geometry, properties: { type: 'SVR', number: 1, expire: '2026-12-23T02:00:00Z' } }] },
-    { features: [{ geometry, properties: { concerning: 'SEVERE POTENTIAL...WATCH POSSIBLE', expire: '2026-12-23T04:00:00Z' } }] },
-    NOW,
-  );
-  assert.deepEqual(list.map((w) => w.label), ['Severe potential', 'Tornado watch 734']);
+  const watches = readWatches({ features: [{ geometry, properties: { type: 'TOR', number: 734, expire: '2026-12-23T08:00:00Z' } }, { geometry, properties: { type: 'SVR', number: 1, expire: '2026-12-23T02:00:00Z' } }] }, NOW);
+  const discussions = readDiscussions({ features: [{ geometry, properties: { concerning: 'SEVERE POTENTIAL...WATCH POSSIBLE', expire: '2026-12-23T04:00:00Z' } }] }, NOW);
+  assert.deepEqual([...discussions, ...watches].map((w) => w.label), ['Severe potential', 'Tornado watch 734']);
+  for (const read of [readWatches, readDiscussions]) {
+    assert.deepEqual(read({ features: [] }, NOW), []);
+    assert.throws(() => read({}, NOW), TypeError); // nothing readable is not the same as none
+  }
 });
 
 test('a run of pictures finishes before radar comes back', () => {
@@ -104,4 +105,7 @@ test('storm maps wait for Arkansas, and rain nearby keeps other maps off', () =>
   ];
   assert.deepEqual(turnTakers(ready, false), ['national', 'outlook', 'watches', 'satellite']);
   assert.deepEqual(turnTakers(ready, true), ['national', 'watches']);
+  const failed = [{ id: 'national', storm: false, near: false }, { id: 'watches', storm: true, near: false, failed: true }];
+  assert.deepEqual(turnTakers(failed, false), ['national', 'watches']);
+  assert.deepEqual(turnTakers(failed, true), ['national']);
 });
