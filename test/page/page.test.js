@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { after, before, describe, test } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { SERVER, SPORTS, STOCKS } from '../../src/config/site.js';
 
 const DIST = new URL('../../dist/', import.meta.url);
 const ORIGIN = 'https://tv.test';
@@ -725,6 +726,32 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.equal(await opacity(), 1);
   });
 
+  test('only a page with stocks or teams asks TradingView or ESPN', { timeout: 300_000 }, async () => {
+    const asked = new Set();
+    const supplier = ({ hostname, pathname }) => {
+      if (/tradingview/.test(hostname)) asked.add('stocks');
+      if (/espn/.test(hostname) || pathname === '/api/games') asked.add('teams');
+      return 'ok';
+    };
+    const { page } = await open({ supplier });
+    await page.goto(`${ORIGIN}${base}?s=1&frame=fixed&night=off&stocks=on&sports=on`); // a link somebody kept
+    await mapShown(page);
+    const wanted = [STOCKS.length && 'stocks', SPORTS.length && 'teams'].filter(Boolean).sort();
+    await soon(page, 20, () => asked.size >= wanted.length);
+    await page.waitForTimeout(3000); // time for a request that should not come
+    assert.deepEqual([...asked].sort(), wanted);
+    assert.equal(await page.locator('#ticker-box').isVisible().catch(() => false), STOCKS.length > 0);
+    const rules = policy?.['content-security-policy'] ?? await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    assert.equal(/tradingview/i.test(rules), STOCKS.length > 0, rules);
+    assert.equal(/espn/i.test(rules), SPORTS.length > 0 && !SERVER, rules);
+    await page.goto(`${ORIGIN}${base}settings/index.html`);
+    assert.equal(await page.locator('[data-setting="stocks"]').count() > 0, STOCKS.length > 0);
+    assert.equal(await page.locator('[data-setting="sports"]').count() > 0, SPORTS.length > 0);
+    assert.equal(/TradingView/.test(await page.locator('body').innerText()), STOCKS.length > 0);
+    assert.equal(/ESPN/.test(await page.locator('body').innerText()), SPORTS.length > 0);
+    await page.close();
+  });
+
   test('names, map and stock strip take the same share of every screen', { timeout: 300_000 }, async () => {
     const seen = [];
     for (const width of [1536, 1920, 3840]) {
@@ -732,17 +759,18 @@ describe('the built page', { concurrency: 1 }, () => {
       await page.goto(`${ORIGIN}${base}`);
       await mapShown(page);
       seen.push(await page.evaluate(() => {
-        document.getElementById('ticker-box').hidden = false; // its own page is not loaded here
+        const strips = document.getElementById('ticker-box'); // only on a page with stocks
+        if (strips) strips.hidden = false; // its own page is not loaded here
         const w = window.innerWidth;
         const size = (id) => document.getElementById(id).getBoundingClientRect();
         const canvas = document.querySelector('#map canvas');
-        const [map, stage, box, strip] = [size('map'), document.querySelector('.stage').getBoundingClientRect(), size('ticker-box'), size('ticker')];
+        const [map, stage, box, strip] = [size('map'), document.querySelector('.stage').getBoundingClientRect(), strips && size('ticker-box'), strips && size('ticker')];
         return {
           drawnAt: Math.round(canvas.clientWidth), // the size the map lays its names out for
           sharp: Math.abs(canvas.width - map.width) < 3,
           filled: Math.abs(map.width - stage.width) < 2 && Math.abs(map.height - stage.height) < 2,
-          strip: Math.round((strip.height / w) * 1000),
-          stripFits: strip.bottom <= box.bottom + 1 && Math.abs(strip.width - w) < 2 && box.bottom <= window.innerHeight + 1,
+          strip: strip && Math.round((strip.height / w) * 1000),
+          stripFits: !strip || strip.bottom <= box.bottom + 1 && Math.abs(strip.width - w) < 2 && box.bottom <= window.innerHeight + 1,
         };
       }));
       await page.close();

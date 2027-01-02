@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
-import { SERVER, STATIONS } from './src/config/site.js';
+import { SERVER, SPORTS, STATIONS, STOCKS } from './src/config/site.js';
 import { policy } from './src/lib/look.js';
 
 // GitHub Pages passes in its own address and path. Everywhere else the page is at the top of its domain.
@@ -31,7 +31,7 @@ const offlineCopy = {
         const headers = new URL('_headers', dir);
         const text = await readFile(headers, 'utf8');
         if (!text.includes('__POLICY__')) throw new Error('_headers has no place for the content policy');
-        await writeFile(headers, text.replace('__POLICY__', `${policy({ stations: STATIONS, server: true })}; frame-ancestors 'none'`));
+        await writeFile(headers, text.replace('__POLICY__', `${policy({ stations: STATIONS, server: true, stocks: STOCKS, sports: SPORTS })}; frame-ancestors 'none'`));
       }
     },
   },

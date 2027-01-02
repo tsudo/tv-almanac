@@ -110,17 +110,11 @@ export const NEWS = [
 
 /**
  * The ticker along the bottom, from TradingView. `proName` is EXCHANGE:SYMBOL, as in the address of the stock's page there.
- * TradingView will not show mutual funds outside its own site. For no ticker, use: export const STOCKS = [];
+ * TradingView will not show mutual funds outside its own site.
  */
-export const STOCKS = [
-  { proName: 'FOREXCOM:SPXUSD', title: 'S&P 500' },
-  { proName: 'FOREXCOM:DJI', title: 'Dow' },
-  { proName: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100' },
-  { proName: 'NYSE:KO', title: 'Coca-Cola' },
-  { proName: 'NASDAQ:AAPL', title: 'Apple' },
-  { proName: 'NASDAQ:WMT', title: 'Walmart' },
-  { proName: 'NYSE:XOM', title: 'Exxon Mobil' },
-];
+export const STOCKS = [];
+// Remove the two slashes below, and the line above, for a ticker with one index and one company.
+// export const STOCKS = [{ proName: 'FOREXCOM:SPXUSD', title: 'S&P 500' }, { proName: 'NASDAQ:AAPL', title: 'Apple' }];
 
 /* ---------- Teams ---------- */
 
