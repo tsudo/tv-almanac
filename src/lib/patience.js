@@ -1,10 +1,10 @@
 // How long to leave something alone that keeps failing. No page or network code here, so all of it is tested.
 
 const FIRST_MS = 60_000;
-const MOST_MS = 8 * 60_000; // no longer, or the radar stays away long after its source is back
+const MOST_MS = 4 * 60_000; // less than the 5 minutes between two radar updates, so a warning never skips one
 
 /**
- * Keeps one wait for each name: 1 minute after the first failure, then 2, 4 and 8. The first success ends it.
+ * Keeps one wait for each name: 1 minute after the first failure, then 2, and then every 4. The first success ends it.
  * Each map tile has its own, so one refused tile does not hold up the others.
  */
 export function patience() {

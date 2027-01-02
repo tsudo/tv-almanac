@@ -15,12 +15,12 @@ function asked(minutes, step) {
   return at;
 }
 
-test('what keeps failing is asked for after 1, 2, 4 and then every 8 minutes', () => {
-  assert.deepEqual(asked(40, 1), [0, 1, 3, 7, 15, 23, 31, 39]);
+test('what keeps failing is asked for after 1, 2 and then every 4 minutes', () => {
+  assert.deepEqual(asked(40, 1), [0, 1, 3, 7, 11, 15, 19, 23, 27, 31, 35, 39]);
 });
 
-test('the update every 5 minutes skips one turn at most', () => {
-  assert.deepEqual(asked(40, 5), [0, 5, 10, 15, 25, 35]);
+test('the update every 5 minutes is never skipped', () => {
+  assert.deepEqual(asked(40, 5), [0, 5, 10, 15, 20, 25, 30, 35, 40]);
 });
 
 test('a success ends the wait, and the next failure starts at 1 minute again', () => {

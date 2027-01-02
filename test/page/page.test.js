@@ -567,20 +567,23 @@ describe('the built page', { concurrency: 1 }, () => {
       return false;
     };
     let turn = 0;
-    await pass(page, 20 * 60, async () => {
+    const viewsTurn = async () => {
       await tick();
       if (turn++ % 6 === 0) await page.evaluate(() => document.getElementById('next').click()); // so the radar is back every minute
       return false;
-    });
+    };
+    await pass(page, 20 * 60, viewsTurn);
     // A view that comes back during an update asks twice at the same moment, which counts as once.
     const rounds = (times) => times.filter((at, i) => i === 0 || at - times[i - 1] > 30_000).length;
     const most = Math.max(...[...asked.values()].map(rounds));
-    assert.ok(most <= 6, `one tile was asked for ${most} times in 20 minutes: ${JSON.stringify([...asked].find(([, times]) => rounds(times) === most))}`);
+    assert.ok(most <= 8, `one tile was asked for ${most} times in 20 minutes: ${JSON.stringify([...asked].find(([, times]) => rounds(times) === most))}`);
     assert.ok(most >= 3, 'a tile was given up for good');
-    // Refused 5 times and last asked for under 6 minutes ago: these wait 8 minutes, so they are not due for 2 more.
+    // Refused 5 times and last asked for under 2 minutes ago: these wait 4 minutes, so they are not due for 2 more.
+    const waiting = () => [...asked].filter(([, times]) => rounds(times) >= 5 && pageTime - times.at(-1) < 2 * 60_000);
+    await pass(page, 5 * 60, async () => await viewsTurn() || waiting().length > 0);
     const known = new Set(asked.keys());
-    const held = new Map([...asked].filter(([, times]) => rounds(times) >= 5 && pageTime - times.at(-1) < 6 * 60_000).map(([name, times]) => [name, times.length]));
-    assert.ok(held.size > 0, 'no tile waits 8 minutes');
+    const held = new Map(waiting().map(([name, times]) => [name, times.length]));
+    assert.ok(held.size > 0, 'no tile waits 4 minutes');
     alerts = [warning()];
     assert.ok(await soon(page, 90, async () => await tick() || [...asked].some(([name, times]) => !known.has(name) || times.length > (held.get(name) ?? Infinity))), 'the radar was held back during a warning');
   });
