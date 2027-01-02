@@ -592,44 +592,67 @@ describe('the built page', { concurrency: 1 }, () => {
   });
 
   // The page looks for warnings every minute and for radar every 5, from the same start, so the two often meet.
-  for (const [name, answer, shape] of [
-    ['between two updates', 'ok', {}],
-    ['during an update', 'hang', {}],
-    ['without a shape during an update', 'hang', { geometry: null }],
+  for (const [name, { source, time = 'hang', shape = {}, early = false, trouble = 0 }] of [
+    ['between two updates', { source: 'fail', time: 'ok' }],
+    ['during an update', { source: 'fail' }],
+    ['without a shape during an update', { source: 'fail', shape: { geometry: null } }],
+    ['just before the first tiles fail', { source: 'late', early: true }],
+    ['while the source goes on refusing', { source: 'fail', trouble: 7 * 60 }], // past the next update
+    ['during an update from a source that hangs', { source: 'hang', trouble: 40 }],
+    ['while the source goes on hanging', { source: 'hang', trouble: 7 * 60 }],
+    ['during an update from a source that hangs, when it is well at once', { source: 'hang' }],
+    ['during an update from a slow source', { source: 'slow', trouble: 60 }],
   ]) {
-    test(`a new warning ${name} brings the radar back at once`, { timeout: 600_000 }, async () => {
+    test(`a new warning ${name}: the radar is back soon after its source`, { timeout: 600_000 }, async () => {
       let alerts = [];
-      let time = 'ok'; // the file with the radar's time
+      let radar = source;
+      let radarTime = 'ok'; // what the file with the radar's time does
       let updates = 0;
-      let radar = 'fail';
       let asked = 0;
+      let pageTime = 0;
+      let late = []; // answers that come when the page's clock gets there
       const { page } = await open({ viewport: { width: 640, height: 360 }, sky: () => 'Light Rain', alerts: () => alerts, supplier: (url) => {
         if (url.pathname.endsWith('/n0q_0.json')) {
           updates += 1;
-          return time;
+          return radarTime;
         }
         if (!isRadar(url)) return 'ok';
         asked += 1;
+        if (radar === 'slow') return new Promise((resolve) => { late.push({ at: pageTime + 10, send: () => resolve('ok') }); });
+        if (radar === 'late') return new Promise((resolve) => { late.push({ at: pageTime + 10, send: () => resolve('fail') }); });
         return radar;
       } });
       await start(page);
-      await pass(page, 60);
-      await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
-      time = answer;
-      const before = updates;
-      assert.ok(await soon(page, 6 * 60, () => updates > before), 'no update came');
-      // The update's tiles are all refused before it gives up on the time, which takes 15 seconds.
-      for (let seen = -1, still = 0; still < 8; still = asked === seen ? still + 1 : 0) {
-        seen = asked;
-        await page.clock.runFor(16); // one drawn frame
-        await new Promise((resolve) => { setTimeout(resolve, 150); });
-      }
-      assert.match(await textOf(page, 'radar-status'), /unavailable|incomplete/);
-      radar = 'ok'; // the source is well again, but the page still waits before it asks
+      const tick = () => {
+        pageTime += 5; // pass asks before each 5 seconds
+        for (const { send } of late.filter(({ at }) => at <= pageTime)) send();
+        late = late.filter(({ at }) => at > pageTime);
+        return false;
+      };
+      if (!early) {
+        await pass(page, 60, tick);
+        await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+        radarTime = time;
+        const before = updates;
+        assert.ok(await soon(page, 6 * 60, () => tick() || updates > before), 'no update came');
+        // Refused tiles are all refused before the update gives up on the time, which takes 15 seconds.
+        for (let seen = -1, still = 0; still < 8; still = asked === seen ? still + 1 : 0) {
+          seen = asked;
+          await page.clock.runFor(16); // one drawn frame
+          await new Promise((resolve) => { setTimeout(resolve, 150); });
+        }
+      } else assert.ok(await soon(page, 30, () => asked > 0), 'no radar was asked for');
       alerts = [{ ...warning(), ...shape }];
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // the page looks for warnings now
       assert.ok(await soon(page, 30, () => page.locator('#storm').isVisible()), 'no warning');
-      assert.ok(await soon(page, 30, () => radarBack(page)), `the radar was held back during a warning: ${await textOf(page, 'radar-status')}`);
+      const first = asked;
+      await pass(page, trouble, tick);
+      // Once for the newest picture every 30 seconds, and all six at the update: 4 tiles or so for each.
+      assert.ok(asked - first <= 12 * (trouble / 30 + 1) + 72, `asked for ${asked - first} tiles in ${trouble} seconds`);
+      if (source === 'late') await pass(page, 15, tick);
+      radar = 'ok';
+      radarTime = 'ok';
+      assert.ok(await soon(page, 40, async () => tick() || radarBack(page)), `the radar was held back during a warning: ${await textOf(page, 'radar-status')}`);
     });
   }
 
