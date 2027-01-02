@@ -60,9 +60,10 @@ function answer({ hostname, pathname, href }, sky, now) {
     return pathname.endsWith('/hourly') ? periods(48, 1) : periods(14, 12);
   }
   // Radar and rain are clear, so the page sees a dry day and every other map takes its turn.
+  if (hostname === 'mesonet.agron.iastate.edu') return null; // it sends tiles on to iem.weather.im, which a browser refuses
   if (pathname.includes('/tile.py/')) return /nexrad|q2-|lcref-/.test(href) ? CLEAR : MAGENTA;
   if (hostname === 'mapservices.weather.noaa.gov' && pathname.endsWith('/export')) return MAGENTA;
-  if (hostname === 'mesonet.agron.iastate.edu' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(now), end_valid: iso(now) } };
+  if (hostname === 'iem.weather.im' && pathname.startsWith('/data/gis/')) return { meta: { valid: iso(now), end_valid: iso(now) } };
   return null;
 }
 
@@ -403,6 +404,65 @@ describe('the built page', { concurrency: 1 }, () => {
     });
     assert.ok(await soon(page, 60, async () => await share(page, reader) > 0.5), 'no radar');
   });
+
+  const isRadar = ({ pathname }) => pathname.includes('/nexrad-');
+  const radarSays = (page) => page.locator('#radar-status').evaluate((el) => `${el.textContent}${el.classList.contains('bad') ? ' (fault)' : ''}`);
+
+  test('radar is drawn and gives its time', { timeout: 300_000 }, async () => {
+    const { page, faults } = await open({ sky: () => 'Light Rain', picture: (url) => (isRadar(url) ? MAGENTA : null) });
+    const reader = await browser.newPage();
+    await start(page);
+    assert.ok(await soon(page, 60, async () => /^Radar \d\d:\d\d$/.test(await radarSays(page))), `it says: ${await radarSays(page)}`);
+    assert.ok(await soon(page, 30, async () => await share(page, reader) > 0.5), 'the radar has no picture');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/radar-ok.png` });
+    assert.deepEqual(faults, []);
+  });
+
+  for (const [name, doing, says] of [['fail', 'fail', 'Radar unavailable (fault)'], ['never answer', 'hang', 'Radar unavailable (fault)'], ['fail in one place', 'some', 'Radar incomplete (fault)']]) {
+    test(`when radar tiles ${name}, the page says so instead of the time, and recovers`, { timeout: 300_000 }, async () => {
+      let source = doing;
+      let hole; // the one place without a picture
+      const { page } = await open({ sky: () => 'Light Rain', supplier: (url) => {
+        if (!isRadar(url) || source === 'ok') return 'ok';
+        if (source !== 'some') return source;
+        const place = url.pathname.split('/').slice(-3).join('/');
+        hole ??= place;
+        return place === hole ? 'fail' : 'ok';
+      } });
+      const said = new Set();
+      await start(page);
+      assert.ok(await soon(page, 90, async () => {
+        said.add(await radarSays(page));
+        return said.has(says);
+      }), `it says: ${[...said].join(', ')}`);
+      await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+      await pass(page, 20, async () => {
+        said.add(await radarSays(page));
+        return false;
+      });
+      assert.deepEqual([...said].filter((text) => /\d/.test(text)), [], 'a time was shown with no picture');
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/radar-${doing}.png` });
+      source = 'ok';
+      assert.ok(await soon(page, 6 * 60, async () => /^Radar \d\d:\d\d$/.test(await radarSays(page))), `it still says: ${await radarSays(page)}`);
+    });
+  }
+
+  for (const [doing, name] of [['fail', 'fails'], ['hang', 'never arrives']]) {
+    test(`a radar update that ${name} never gives the old picture a new time`, { timeout: 300_000 }, async () => {
+      let source = 'ok';
+      const { page } = await open({ viewport: { width: 640, height: 360 }, sky: () => 'Light Rain', supplier: (url) => (isRadar(url) ? source : 'ok') }); // small, as a long run is a lot to draw
+      await start(page);
+      assert.ok(await soon(page, 60, async () => /^Radar \d/.test(await radarSays(page))), 'no radar time');
+      await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+      const first = await radarSays(page);
+      source = doing;
+      assert.ok(await soon(page, 17 * 60, async () => {
+        const text = await radarSays(page);
+        assert.ok(text.includes(first.replace('Radar ', '')) || !/\d/.test(text), `first ${first}, then ${text}`);
+        return text.endsWith('(fault)');
+      }), `it says: ${await radarSays(page)}`);
+    });
+  }
 
   for (const [name, more] of [
     ['fails', { supplier: ({ href }) => (href.includes('lcref-') ? 'fail' : 'ok') }],

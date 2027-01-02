@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ACCENTS, BACKGROUNDS, COLORS } from '../src/config/colors.js';
 import * as site from '../src/config/site.js';
 import { findPlace } from '../src/lib/findplace.js';
+import { iemFile } from '../src/lib/iem.js';
 import { colorCss, policy } from '../src/lib/look.js';
 import { linkZip, readPlace, zipQuery } from '../src/lib/place.js';
 
@@ -71,12 +72,21 @@ test('hours and places make sense', () => {
   assert.match(site.HOME_ZIP, /^(\d{5})?$/, 'HOME_ZIP is five digits, or empty');
 });
 
+test('radar times and storm watches are asked for anew every 5 minutes, not taken from an old copy', () => {
+  const at = Date.parse('2027-01-02T00:35:00Z');
+  assert.equal(iemFile('/a.json', at), iemFile('/a.json', at + 299_000));
+  assert.notEqual(iemFile('/a.json', at), iemFile('/a.json', at + 300_000));
+});
+
 test('a new station is allowed to play without another edit', () => {
   const text = policy({ stations: [{ url: 'https://radio.test:8000/live' }], server: false });
   assert.match(text, /media-src https:\/\/radio\.test:8000;/);
   assert.match(text, /connect-src [^;]*data\.rcc-acis\.org/);
   assert.match(text, /img-src [^;]*mapservices\.weather\.noaa\.gov/, 'rain and temperature maps load as images');
   assert.match(policy({ stations: [], server: true }), /media-src 'none';/);
+  // Radar and storm watches come from here. The old address sends them on, which a browser refuses.
+  for (const kind of ['img-src', 'connect-src']) assert.match(text, new RegExp(`${kind} [^;]*https://iem\\.weather\\.im[ ;]`));
+  assert.doesNotMatch(text, /mesonet\.agron/);
   assert.doesNotMatch(policy({ stations: [], server: true }), /rcc-acis/);
 });
 
