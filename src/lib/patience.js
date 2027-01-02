@@ -1,7 +1,7 @@
 // How long to leave something alone that keeps failing. No page or network code here, so all of it is tested.
 
 const FIRST_MS = 60_000;
-const MOST_MS = 4 * 60_000; // less than the 5 minutes between two radar updates, so a warning never skips one
+const MOST_MS = 4 * 60_000; // less than the 5 minutes between two radar updates, so none is skipped
 
 /**
  * Keeps one wait for each name: 1 minute after the first failure, then 2, and then every 4. The first success ends it.
@@ -18,11 +18,5 @@ export function patience() {
       waits.set(name, { wait, until: now + wait });
     },
     worked: (name) => waits.delete(name),
-    /** Ends every wait. True when there was one. */
-    forgive() {
-      const some = waits.size > 0;
-      waits.clear();
-      return some;
-    },
   };
 }

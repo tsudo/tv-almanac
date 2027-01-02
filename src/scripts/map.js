@@ -15,7 +15,7 @@ const HOLD_FRAMES = 3; // pause on the newest frame
 const RADAR_MS = 5 * 60_000;
 const RADAR_LATE_MS = 15 * 60_000;
 const RADAR_TILES = { tileSize: 256, maxzoom: 9 };
-const TILES_WAIT_MS = 30_000; // a radar picture that is not there by now counts as failed
+const TILES_WAIT_MS = 30_000; // a radar picture that is not there by now counts as failed, and during a warning it is asked for again
 const WATCH_MS = 10_000;
 const ANSWER_MS = 75_000; // how long the map supplier gets to answer before it is asked again
 const EMPTY_MAX_AGE_MS = 12 * 60_000; // the cleaned radar has to have been found empty this recently
@@ -35,6 +35,8 @@ let paused = false; // true while anything covers the map
 const covers = new Set();
 let missedRadar = false; // a radar update was skipped while the map was covered
 let updateRadar = () => {};
+let wanted = []; // radar frames to ask for. See askForTiles
+let triedAt = 0; // when radar frames were last asked for
 let dry = false; // every weather source agrees. See isDry in lib/logic.js
 let emptyAt = 0; // when the cleaned radar was last found empty over the whole map
 
@@ -81,11 +83,10 @@ function applyView() {
 /** Outline a warned area if it has a shape, and move to it while the warning holds the screen. */
 export function showStorm(geometry, holds) {
   if (holds === stormHolds && JSON.stringify(geometry) === JSON.stringify(stormShape)) return;
-  const begins = holds && !stormHolds;
   stormShape = geometry;
   stormHolds = holds;
+  triedAt = 0; // a warning is worth a try at once
   applyView();
-  if (begins && refusals.forgive()) updateRadar(); // a new warning is worth one more try at once
 }
 
 /** Stop the radar loop while the map is out of sight, and its downloads under Zen or the overnight clock. */
@@ -122,10 +123,10 @@ const withoutTime = (url) => url.split('?')[0];
 /**
  * The map asks for a failed tile again each time its view comes back, about once a minute. A source that refuses because it
  * has too much to do (429) would never get a rest, so a tile that keeps failing is asked for less and less often. The browser
- * does not tell a refusal from another failure here, so every failure counts.
+ * does not tell a refusal from another failure here, so every failure counts. A warning does not wait.
  */
 function holdBack(url) {
-  if (url.startsWith(IEM) && refusals.waiting(withoutTime(url), Date.now())) throw new Error('not asked for again yet');
+  if (!stormHolds && url.startsWith(IEM) && refusals.waiting(withoutTime(url), Date.now())) throw new Error('not asked for again yet');
 }
 
 /** A tile of the radar, or of the other picture on the map, was asked for, arrived or failed. */
@@ -149,11 +150,26 @@ const tilesOf = (source, size = RADAR_TILES) => map.coveringTiles({ ...size, rou
 /** The map waits forever for a tile, and asks for 16 at most at once. So a source that hangs would stop every later update. */
 function giveUpOnTiles() {
   for (const tile of tiles.values()) {
-    if (!answered.has(tile) && Date.now() - askedFor.get(tile) > TILES_WAIT_MS) tile.abortController?.abort(); // it then counts as failed
+    if (Date.now() - askedFor.get(tile) > TILES_WAIT_MS) tile.abortController?.abort(); // it then counts as failed. Only an open request has one
   }
 }
 
 const isDrawn = (tile) => Boolean(tile?.hasData());
+
+/**
+ * Asks for the wanted radar frames, and during a warning every 30 seconds for the newest one until all of it is there. Never while
+ * a radar tile is still on its way: the map does not stop that first request, so a source that hangs would keep its place for good.
+ */
+function askForTiles() {
+  if (away() || !map.style || !map.getSource('radar-now')) return;
+  if (stormHolds && !wanted.length && Date.now() - triedAt > TILES_WAIT_MS && currentView().radar && !clear && !tilesOf('radar-now').every(isDrawn)) wanted = ['now'];
+  const radar = [...tiles].filter(([name]) => name.startsWith('radar-')).map(([, tile]) => tile);
+  if (!wanted.length || radar.some(({ abortController }) => abortController && !abortController.signal.aborted)) return;
+  triedAt = Date.now();
+  for (const tile of radar) askedFor.set(tile, triedAt);
+  for (const frame of wanted) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
+  wanted = [];
+}
 
 /** How much of the picture that takes turns with the radar is on the map: 'all', 'some' or 'none' of it, or 'waiting' while it may still come. */
 function pictureShown() {
@@ -204,6 +220,7 @@ function startRadar(firstLabel) {
   draw(LAST, 0.75);
   setInterval(() => {
     giveUpOnTiles();
+    askForTiles();
     if (paused || !currentView().radar) return;
     reportRadar();
     const before = Math.min(step, LAST);
@@ -223,8 +240,7 @@ function startRadar(firstLabel) {
     }
     if (!first) {
       answered = new WeakSet();
-      for (const tile of tiles.values()) askedFor.set(tile, Date.now());
-      for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
+      wanted = FRAMES;
     }
     first = false;
     let fresh = false;
