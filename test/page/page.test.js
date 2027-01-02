@@ -552,14 +552,17 @@ describe('the built page', { concurrency: 1 }, () => {
     assert.ok(await soon(page, 30, async () => /^\d\d:\d\d$/.test(await textOf(page, 'layer-note'))), `it says: ${await textOf(page, 'layer-note')}`);
   });
 
+  const radarBack = async (page) => !/unavailable|incomplete|loading/i.test(await textOf(page, 'radar-status')); // every tile of it is drawn
+
   test('a radar tile that is refused is asked for less and less often, and a new warning asks at once', { timeout: 600_000 }, async () => {
     let alerts = [];
+    let radar = 'fail';
     let pageTime = 0;
     const asked = new Map(); // tile address: the page's times
     const { page } = await open({ viewport: { width: 640, height: 360 }, sky: () => 'Light Rain', alerts: () => alerts, supplier: (url) => {
       if (!isRadar(url)) return 'ok';
       asked.set(url.pathname, [...asked.get(url.pathname) ?? [], pageTime]);
-      return 'fail';
+      return radar;
     } });
     await start(page);
     const tick = async () => {
@@ -581,12 +584,54 @@ describe('the built page', { concurrency: 1 }, () => {
     // Refused 5 times and last asked for under 2 minutes ago: these wait 4 minutes, so they are not due for 2 more.
     const waiting = () => [...asked].filter(([, times]) => rounds(times) >= 5 && pageTime - times.at(-1) < 2 * 60_000);
     await pass(page, 5 * 60, async () => await viewsTurn() || waiting().length > 0);
-    const known = new Set(asked.keys());
-    const held = new Map(waiting().map(([name, times]) => [name, times.length]));
-    assert.ok(held.size > 0, 'no tile waits 4 minutes');
+    assert.ok(waiting().length > 0, 'no tile waits 4 minutes');
+    radar = 'ok'; // the source is well again, but the page still waits before it asks
     alerts = [warning()];
-    assert.ok(await soon(page, 90, async () => await tick() || [...asked].some(([name, times]) => !known.has(name) || times.length > (held.get(name) ?? Infinity))), 'the radar was held back during a warning');
+    assert.ok(await soon(page, 90, () => page.locator('#storm').isVisible()), 'no warning');
+    assert.ok(await soon(page, 30, () => radarBack(page)), `the radar was held back during a warning: ${await textOf(page, 'radar-status')}`);
   });
+
+  // The page looks for warnings every minute and for radar every 5, from the same start, so the two often meet.
+  for (const [name, answer, shape] of [
+    ['between two updates', 'ok', {}],
+    ['during an update', 'hang', {}],
+    ['without a shape during an update', 'hang', { geometry: null }],
+  ]) {
+    test(`a new warning ${name} brings the radar back at once`, { timeout: 600_000 }, async () => {
+      let alerts = [];
+      let time = 'ok'; // the file with the radar's time
+      let updates = 0;
+      let radar = 'fail';
+      let asked = 0;
+      const { page } = await open({ viewport: { width: 640, height: 360 }, sky: () => 'Light Rain', alerts: () => alerts, supplier: (url) => {
+        if (url.pathname.endsWith('/n0q_0.json')) {
+          updates += 1;
+          return time;
+        }
+        if (!isRadar(url)) return 'ok';
+        asked += 1;
+        return radar;
+      } });
+      await start(page);
+      await pass(page, 60);
+      await page.evaluate(() => document.getElementById('hold').click()); // stay on radar
+      time = answer;
+      const before = updates;
+      assert.ok(await soon(page, 6 * 60, () => updates > before), 'no update came');
+      // The update's tiles are all refused before it gives up on the time, which takes 15 seconds.
+      for (let seen = -1, still = 0; still < 8; still = asked === seen ? still + 1 : 0) {
+        seen = asked;
+        await page.clock.runFor(16); // one drawn frame
+        await new Promise((resolve) => { setTimeout(resolve, 150); });
+      }
+      assert.match(await textOf(page, 'radar-status'), /unavailable|incomplete/);
+      radar = 'ok'; // the source is well again, but the page still waits before it asks
+      alerts = [{ ...warning(), ...shape }];
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // the page looks for warnings now
+      assert.ok(await soon(page, 30, () => page.locator('#storm').isVisible()), 'no warning');
+      assert.ok(await soon(page, 30, () => radarBack(page)), `the radar was held back during a warning: ${await textOf(page, 'radar-status')}`);
+    });
+  }
 
   for (const [name, more] of [
     ['fails', { supplier: ({ href }) => (href.includes('lcref-') ? 'fail' : 'ok') }],

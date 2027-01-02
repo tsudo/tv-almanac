@@ -35,6 +35,7 @@ let paused = false; // true while anything covers the map
 const covers = new Set();
 let missedRadar = false; // a radar update was skipped while the map was covered
 let updateRadar = () => {};
+let updating = false; // an update is still waiting for an answer, and a second one would be dropped
 let dry = false; // every weather source agrees. See isDry in lib/logic.js
 let emptyAt = 0; // when the cleaned radar was last found empty over the whole map
 
@@ -85,7 +86,7 @@ export function showStorm(geometry, holds) {
   stormShape = geometry;
   stormHolds = holds;
   applyView();
-  if (begins && refusals.forgive()) updateRadar(); // a new warning is worth one more try at once
+  if (begins && refusals.forgive()) radarNow(); // a new warning is worth one more try at once
 }
 
 /** Stop the radar loop while the map is out of sight, and its downloads under Zen or the overnight clock. */
@@ -96,7 +97,7 @@ export function pauseMap(value, why) {
   reportRadar();
   if (missedRadar && !away()) {
     missedRadar = false;
-    updateRadar();
+    radarNow();
   }
 }
 
@@ -188,6 +189,20 @@ function reportRadar() {
   }
 }
 
+function askForTiles() {
+  if (!map.style || !map.getSource('radar-now')) return; // while the graphics restart, the map has no layers
+  answered = new WeakSet();
+  for (const tile of tiles.values()) askedFor.set(tile, Date.now());
+  for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
+}
+
+/** Asks for the radar without waiting for the next update. One that is still running asked for its tiles before, so they are asked for again. */
+function radarNow() {
+  if (away()) missedRadar = true;
+  else if (updating) askForTiles();
+  else updateRadar();
+}
+
 function startRadar(firstLabel) {
   for (const frame of FRAMES) {
     map.addSource(`radar-${frame}`, { type: 'raster', tiles: radarTiles(frame), ...RADAR_TILES });
@@ -221,27 +236,28 @@ function startRadar(firstLabel) {
       missedRadar = true;
       return;
     }
-    if (!first) {
-      answered = new WeakSet();
-      for (const tile of tiles.values()) askedFor.set(tile, Date.now());
-      for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
-    }
+    if (!first) askForTiles();
     first = false;
-    let fresh = false;
+    updating = true;
     try {
-      const info = await getJson(iemFile('/data/gis/images/4326/USCOMP/n0q_0.json'));
-      const at = Date.parse(info?.meta?.valid);
-      if (Number.isNaN(at)) throw new TypeError('radar time missing');
-      radarAt = at;
-      fresh = Date.now() - at <= RADAR_LATE_MS;
-    } catch (err) {
-      console.warn('radar time failed', err.message);
-      radarAt = 0;
+      let fresh = false;
+      try {
+        const info = await getJson(iemFile('/data/gis/images/4326/USCOMP/n0q_0.json'));
+        const at = Date.parse(info?.meta?.valid);
+        if (Number.isNaN(at)) throw new TypeError('radar time missing');
+        radarAt = at;
+        fresh = Date.now() - at <= RADAR_LATE_MS;
+      } catch (err) {
+        console.warn('radar time failed', err.message);
+        radarAt = 0;
+      }
+      reportRadar();
+      if (CLEAR_DRY_RADAR && fresh) return await checkEmpty();
+      emptyAt = 0; // a radar that is late or has no time cannot be called clear
+      drawSpecks();
+    } finally {
+      updating = false;
     }
-    reportRadar();
-    if (CLEAR_DRY_RADAR && fresh) return checkEmpty();
-    emptyAt = 0; // a radar that is late or has no time cannot be called clear
-    drawSpecks();
   });
 }
 
