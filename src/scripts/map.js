@@ -2,10 +2,11 @@ import mapUrl from 'maplibre-gl/dist/maplibre-gl.mjs?url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { CLEAR_DRY_RADAR } from '../config/site.js';
 import { IEM, iemFile } from '../lib/iem.js';
+import { patience } from '../lib/patience.js';
 import { VIEWS } from '../lib/place.js';
 import { boundsOf } from '../lib/logic.js';
 import { $, clock, every, getJson, screenScale, show } from './util.js';
-import { currentView, emptyRadar, startViews } from './views.js';
+import { PICTURE, currentView, emptyRadar, reportSatellite, startViews } from './views.js';
 
 const FRAMES = ['m50m', 'm40m', 'm30m', 'm20m', 'm10m', 'now'];
 const LAST = FRAMES.length - 1;
@@ -80,9 +81,11 @@ function applyView() {
 /** Outline a warned area if it has a shape, and move to it while the warning holds the screen. */
 export function showStorm(geometry, holds) {
   if (holds === stormHolds && JSON.stringify(geometry) === JSON.stringify(stormShape)) return;
+  const begins = holds && !stormHolds;
   stormShape = geometry;
   stormHolds = holds;
   applyView();
+  if (begins && refusals.forgive()) updateRadar(); // a new warning is worth one more try at once
 }
 
 /** Stop the radar loop while the map is out of sight, and its downloads under Zen or the overnight clock. */
@@ -106,24 +109,42 @@ const radarTiles = (frame) => {
   return [`${IEM}/cache/tile.py/1.0.0/${layer}/{z}/{x}/{y}.png?t=${Math.floor(Date.now() / RADAR_MS)}`];
 };
 
-const tiles = new Map(); // the last tile the map made for each radar frame and place, as `frame key`
+const tiles = new Map(); // the last tile the map made for each source and place, as `source key`
 const askedFor = new WeakMap(); // when each of them was last asked for
 let answered = new WeakSet(); // tiles that arrived or failed since the radar was last asked for
 let radarAt; // the time of the newest radar: 0 when its source does not say, undefined until it was asked
 let pictureAt = 0; // the time of the radar on the map
 let waitingSince = 0;
+const refusals = patience(); // by tile address, without the time at its end
 
-/** A radar tile was asked for, arrived or failed. */
-function noteTile({ sourceId, tile }, done) {
-  if (!tile || !sourceId?.startsWith('radar-')) return;
-  tiles.set(`${sourceId.slice(6)} ${tile.tileID.key}`, tile);
-  if (done) answered.add(tile);
-  else askedFor.set(tile, Date.now());
-  if (sourceId === 'radar-now') reportRadar();
+const withoutTime = (url) => url.split('?')[0];
+
+/**
+ * The map asks for a failed tile again each time its view comes back, about once a minute. A source that refuses because it
+ * has too much to do (429) would never get a rest, so a tile that keeps failing is asked for less and less often. The browser
+ * does not tell a refusal from another failure here, so every failure counts.
+ */
+function holdBack(url) {
+  if (url.startsWith(IEM) && refusals.waiting(withoutTime(url), Date.now())) throw new Error('not asked for again yet');
 }
 
-/** The tiles that one radar frame needs to fill the map. Undefined for one that was never asked for. */
-const tilesOf = (frame) => map.coveringTiles({ ...RADAR_TILES, roundZoom: true }).map(({ key }) => tiles.get(`${frame} ${key}`));
+/** A tile of the radar, or of the other picture on the map, was asked for, arrived or failed. */
+function noteTile({ sourceId, tile }, done) {
+  if (!tile || !(sourceId?.startsWith('radar-') || sourceId === PICTURE.id)) return;
+  tiles.set(`${sourceId} ${tile.tileID.key}`, tile);
+  if (done) {
+    answered.add(tile);
+    const { z, x, y } = tile.tileID.canonical;
+    const address = map.style && map.getSource(sourceId)?.tiles[0].replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    if (tile.state === 'errored' && address) refusals.failed(withoutTime(address), Date.now());
+    else if (tile.state === 'loaded' && address) refusals.worked(withoutTime(address));
+  } else askedFor.set(tile, Date.now());
+  if (sourceId === 'radar-now') reportRadar();
+  if (sourceId === PICTURE.id) reportSatellite();
+}
+
+/** The tiles that a source needs to fill the map. Undefined for one that was never asked for. */
+const tilesOf = (source, size = RADAR_TILES) => map.coveringTiles({ ...size, roundZoom: true }).map(({ key }) => tiles.get(`${source} ${key}`));
 
 /** The map waits forever for a tile, and asks for 16 at most at once. So a source that hangs would stop every later update. */
 function giveUpOnTiles() {
@@ -134,10 +155,24 @@ function giveUpOnTiles() {
 
 const isDrawn = (tile) => Boolean(tile?.hasData());
 
+/** How much of the picture that takes turns with the radar is on the map: 'all', 'some' or 'none' of it, or 'waiting' while it may still come. */
+function pictureShown() {
+  const needed = tilesOf(PICTURE.id, PICTURE.tiles);
+  // A tile that was given up while it still waited in line has no error, only the stop signal.
+  const failed = needed.filter((tile) => tile?.state === 'errored' || (!isDrawn(tile) && tile?.abortController?.signal.aborted)).length;
+  if (failed) return failed === needed.length ? 'none' : 'some';
+  return needed.every(isDrawn) ? 'all' : 'waiting';
+}
+
+/** The next picture uses the same source name, so what is known about the last one has to go. */
+function forgetPicture() {
+  for (const name of tiles.keys()) if (name.startsWith(`${PICTURE.id} `)) tiles.delete(name);
+}
+
 /** Says how old the radar on the map is, but only when all of it is there: an empty map must not pass for a dry one. */
 function reportRadar() {
   if (!ready || !map.style || !map.getSource('radar-now') || !currentView().radar) return;
-  const needed = clear ? [] : tilesOf('now'); // left out as specks, so there is nothing to wait for
+  const needed = clear ? [] : tilesOf('radar-now'); // left out as specks, so there is nothing to wait for
   const failed = needed.filter((tile) => tile?.state === 'errored').length;
   const whole = needed.every(isDrawn);
   if (whole || failed) waitingSince = 0;
@@ -173,7 +208,7 @@ function startRadar(firstLabel) {
     reportRadar();
     const before = Math.min(step, LAST);
     step = isWide() ? LAST : (step + 1) % (LAST + HOLD_FRAMES);
-    while (step < LAST && !tilesOf(FRAMES[step]).every(isDrawn)) step += 1; // a frame with a hole would show rain that comes and goes
+    while (step < LAST && !tilesOf(`radar-${FRAMES[step]}`).every(isDrawn)) step += 1; // a frame with a hole would show rain that comes and goes
     const after = Math.min(step, LAST);
     if (before === after) return;
     draw(before, 0);
@@ -243,6 +278,7 @@ function makeMap() {
       interactive: false,
       pixelRatio: screenScale(), // main.css makes the map this much smaller, then enlarges it, so names and lines grow with the screen
       fadeDuration: 0,
+      transformRequest: holdBack,
       refreshExpiredTiles: false, // startRadar does the updates, and stops them while the map is covered
       attributionControl: { compact: false },
     });
@@ -276,7 +312,7 @@ function makeMap() {
     map.addSource('storm', { type: 'geojson', data: EMPTY });
     map.addLayer({ id: 'storm', type: 'line', source: 'storm', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 7, 5] } });
     ready = true;
-    startViews(map, firstLabel, { changed: applyView });
+    startViews(map, firstLabel, { changed: applyView, pictureShown, forgetPicture });
   });
   return true;
 }

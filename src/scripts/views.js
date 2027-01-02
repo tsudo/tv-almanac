@@ -1,7 +1,8 @@
 // Weather maps that take turns with the radar. Only one is loaded at a time, to stay smooth on a TV.
 import { IEM, iemFile } from '../lib/iem.js';
 import { CENTER, PLACE, VIEWS as POSITIONS } from '../lib/place.js';
-import { readOutlook, readWatches, riskAt, shareColored, tileAt, tilesAround, turnTakers } from '../lib/views.js';
+import { patience } from '../lib/patience.js';
+import { readDiscussions, readOutlook, readWatches, riskAt, shareColored, tileAt, tilesAround, turnTakers } from '../lib/views.js';
 import { sunTimes } from '../lib/sky.js';
 import { $, clock, dateParts, every, getJson, make, show, weekday } from './util.js';
 
@@ -13,6 +14,10 @@ const SATELLITE_LATE_MS = 45 * 60_000;
 const HOUR = 3600_000;
 const HERE = [CENTER.lon, CENTER.lat];
 const EMPTY = { type: 'FeatureCollection', features: [] };
+const NO_WATCHES = 'Storm watches unavailable';
+
+/** The one picture that is on the map in the radar's place. map.js follows its tiles. */
+export const PICTURE = { id: 'extra', tiles: { tileSize: 256, maxzoom: 8 } };
 
 const iemTiles = (layer) => [`${IEM}/cache/tile.py/1.0.0/${layer}/{z}/{x}/{y}.png?t=${Math.floor(Date.now() / FEEDS_MS)}`];
 
@@ -25,6 +30,9 @@ let drawn = 0; // counts draws, so a slow reply for an earlier map is dropped
 const outlooks = {}; // by product id: { starts, areas, near }
 let outlookFailed = false;
 let watches = [];
+let discussions = [];
+const failed = { watches: false, discussions: false }; // the last load of each
+let satelliteTime = null; // what to say once the satellite picture is there, as [text, bad]
 let rainNow = false;
 let rainToday = false;
 
@@ -98,14 +106,17 @@ const VIEWS = {
   hail: outlook('day1otlk_hail', 'Large hail chance', chanceText),
   watches: {
     title: () => 'Watches and discussions',
-    ready: () => liveWatches().length > 0,
+    // A failed list takes its turn too, like the outlook. While it rains nearby the radar stays, and the line below it says so.
+    ready: () => failed.watches || liveWatches().length > 0,
     near: () => liveWatches().some((w) => w.near),
+    failed: () => failed.watches,
     region: true,
     draw: () => {
       const live = liveWatches();
       drawAreas(live.map((w) => ({ ...w, text: `${w.label}\nuntil ${clock(w.ends)}` })));
       const mine = live.filter((w) => w.kind !== 'discussion' && riskAt(HERE, [w])).pop();
-      show('layer-note', mine ? `${PLACE.name}: ${mine.label.toLowerCase()} until ${clock(mine.ends)}` : `${PLACE.name}: not in a watch`);
+      if (mine) show('layer-note', `${PLACE.name}: ${mine.label.toLowerCase()} until ${clock(mine.ends)}`);
+      else show('layer-note', failed.watches ? NO_WATCHES : `${PLACE.name}: not in a watch`, failed.watches);
       const kinds = new Set(live.map((w) => w.kind));
       drawKey([['#ff6b6b', 'Tornado watch', 'tornado'], ['#6bb8ff', 'Severe thunderstorm watch', 'severe'], ['#ffb454', 'Forecaster discussion', 'discussion']]
         .filter(([, , kind]) => kinds.has(kind)).map(([color, label]) => [color, label]));
@@ -123,17 +134,19 @@ const VIEWS = {
       const channel = day ? '02' : '13';
       drawRaster(iemTiles(`goes_east_conus_ch${channel}`), 256, day ? 0.8 : 0.6);
       drawKey(day ? [['#dfe5e8', 'Cloud']] : [['#8a8a8a', 'Clear or low cloud'], ['#00c83c', 'High, cold cloud']]);
-      show('layer-note', '');
+      satelliteTime = null;
+      reportSatellite();
       try {
         const info = await getJson(iemFile(`/data/gis/images/GOES/conus/channel${channel}/GOES-19_C${channel}.json`));
         const at = Date.parse(info?.meta?.valid);
         if (Number.isNaN(at)) throw new TypeError('satellite time missing');
         const late = Date.now() - at > SATELLITE_LATE_MS;
-        if (!stale()) show('layer-note', late ? `Delayed, from ${clock(at)}` : clock(at), late);
+        if (!stale()) satelliteTime = [late ? `Delayed, from ${clock(at)}` : clock(at), late];
       } catch (err) {
         console.warn('satellite time failed', err.message);
-        if (!stale()) show('layer-note', 'Time unknown', true);
+        if (!stale()) satelliteTime = ['Time unknown', true];
       }
+      reportSatellite();
     },
   },
   rain: {
@@ -171,7 +184,18 @@ const VIEWS = {
 };
 const ORDER = Object.keys(VIEWS);
 
-const liveWatches = () => watches.filter((w) => w.ends > Date.now());
+// Discussions first, so watches draw on top.
+const liveWatches = () => [...discussions, ...watches].filter((w) => w.ends > Date.now());
+
+/** The satellite's time shows only when all of its picture is there: an empty map must not pass for a clear sky. */
+export function reportSatellite() {
+  if (current !== 'satellite') return;
+  const shown = hooks.pictureShown();
+  if (shown === 'none') show('layer-note', 'Satellite unavailable', true);
+  else if (shown === 'some') show('layer-note', 'Satellite incomplete', true);
+  else if (shown === 'waiting' || !satelliteTime) show('layer-note', 'Satellite loading');
+  else show('layer-note', ...satelliteTime);
+}
 
 /** Traits map.js needs to place the camera. */
 export const currentView = () => ({ id: current, region: Boolean(VIEWS[current].region), radar: Boolean(VIEWS[current].radar), wide: Boolean(VIEWS[current].wide) });
@@ -179,8 +203,8 @@ export const currentView = () => ({ id: current, region: Boolean(VIEWS[current].
 /* ---------- Drawing ---------- */
 
 function drawRaster(tiles, tileSize, opacity) {
-  map.addSource('extra', { type: 'raster', tiles, tileSize, maxzoom: 8 });
-  map.addLayer({ id: 'extra', type: 'raster', source: 'extra', paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } }, firstLabel);
+  map.addSource(PICTURE.id, { type: 'raster', tiles, ...PICTURE.tiles, tileSize });
+  map.addLayer({ id: PICTURE.id, type: 'raster', source: PICTURE.id, paint: { 'raster-opacity': opacity, 'raster-fade-duration': 0 } }, firstLabel);
 }
 
 function drawAreas(areas) {
@@ -234,8 +258,9 @@ function drawKey(entries) {
 function go(id) {
   current = id;
   const turn = ++drawn;
-  if (map.getLayer('extra')) map.removeLayer('extra');
-  if (map.getSource('extra')) map.removeSource('extra');
+  if (map.getLayer(PICTURE.id)) map.removeLayer(PICTURE.id);
+  if (map.getSource(PICTURE.id)) map.removeSource(PICTURE.id);
+  hooks.forgetPicture();
   drawAreas([]);
   $('layer-title').textContent = VIEWS[id].title();
   dress(id);
@@ -248,7 +273,7 @@ function go(id) {
 const available = () => ORDER.filter((id) => VIEWS[id].ready());
 
 /** The maps, other than radar, that can take a turn now. rotation.js decides when. */
-export const mapTurns = () => (map ? turnTakers(available().map((id) => ({ id, storm: Boolean(VIEWS[id].near), near: Boolean(VIEWS[id].near?.()) })), rainNow) : []);
+export const mapTurns = () => (map ? turnTakers(available().map((id) => ({ id, storm: Boolean(VIEWS[id].near), near: Boolean(VIEWS[id].near?.()), failed: Boolean(VIEWS[id].failed?.()) })), rainNow) : []);
 
 export const mapEnded = () => !VIEWS[current].ready();
 
@@ -272,13 +297,33 @@ async function loadOutlook(id) {
   }
 }
 
-async function loadWatches() {
+const lists = patience();
+
+/** One of the two lists, or the copy from before when it fails. Each entry still drops off at its own end time. */
+async function loadList(name, path, read, before) {
+  if (lists.waiting(name, Date.now())) return before;
   try {
-    const [list, discussions] = await Promise.all([getJson(iemFile('/json/spcwatch.py')), getJson(iemFile('/api/1/nws/spc_mcd.geojson'))]);
-    watches = readWatches(list, discussions, Date.now());
+    const list = read(await getJson(iemFile(path)), Date.now());
+    failed[name] = false;
+    lists.worked(name);
+    return list;
   } catch (err) {
-    console.warn('watches failed', err.message); // each one still drops off at its own end time
+    console.warn(`${name} failed`, err.message);
+    failed[name] = true;
+    lists.failed(name, Date.now());
+    return before;
   }
+}
+
+/** False when a list failed, so it is tried again sooner. It says so on every view, as a map has its turn only now and then. */
+async function loadWatches() {
+  [watches, discussions] = await Promise.all([
+    loadList('watches', '/json/spcwatch.py', readWatches, watches),
+    loadList('discussions', '/api/1/nws/spc_mcd.geojson', readDiscussions, discussions),
+  ]);
+  show('watch-status', failed.watches ? NO_WATCHES : failed.discussions ? 'Storm discussions unavailable' : '', failed.watches || failed.discussions);
+  if (current === 'watches' && VIEWS.watches.ready()) VIEWS.watches.draw(); // it may be on screen
+  return !failed.watches && !failed.discussions;
 }
 
 const RAIN_ZOOM = 6;
@@ -368,8 +413,9 @@ export function startViews(theMap, label, options) {
   });
 
   every(FEEDS_MS, async () => {
-    await Promise.all([...PRODUCTS.map(loadOutlook), loadWatches(), loadRain()]);
+    await Promise.all([...PRODUCTS.map(loadOutlook), loadRain()]);
     outlookFailed = !today.ready();
   });
+  every(FEEDS_MS, loadWatches);
   go('radar');
 }

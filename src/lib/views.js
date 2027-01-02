@@ -68,22 +68,21 @@ export const riskAt = (point, areas) => areas.filter((a) => !a.outline && inside
 
 const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
-/** Active watches and mesoscale discussions, with discussions first so watches draw on top. */
-export function readWatches(watches, discussions, now) {
-  if (!Array.isArray(watches?.features) || !Array.isArray(discussions?.features)) throw new TypeError('watch list missing');
-  const active = (f) => Date.parse(f.properties.expire) > now && polygonsOf(f.geometry).length;
-  const list = [
-    ...discussions.features.filter(active).map(({ geometry, properties: p }) => ({
-      geometry, kind: 'discussion', color: '#ffb454', ends: Date.parse(p.expire),
-      label: sentence((p.concerning ?? '').split('...')[0].trim() || 'Storm discussion'),
-    })),
-    ...watches.features.filter(active).map(({ geometry, properties: p }) => ({
-      geometry, kind: p.type === 'TOR' ? 'tornado' : 'severe', color: p.type === 'TOR' ? '#ff6b6b' : '#6bb8ff', ends: Date.parse(p.expire),
-      label: `${p.type === 'TOR' ? 'Tornado' : 'Severe thunderstorm'} watch ${p.number}`,
-    })),
-  ];
-  return list.map((w) => ({ ...w, near: isNearby(w.geometry) }));
-}
+/** Active watches and mesoscale discussions. Each list is read by itself, so one that fails does not take the other away. */
+const readAreas = (list, now, describe) => {
+  if (!Array.isArray(list?.features)) throw new TypeError('list missing');
+  return list.features
+    .filter((f) => Date.parse(f.properties.expire) > now && polygonsOf(f.geometry).length)
+    .map(({ geometry, properties: p }) => ({ geometry, ends: Date.parse(p.expire), near: isNearby(geometry), ...describe(p) }));
+};
+
+export const readDiscussions = (list, now) => readAreas(list, now, (p) => ({
+  kind: 'discussion', color: '#ffb454', label: sentence((p.concerning ?? '').split('...')[0].trim() || 'Storm discussion'),
+}));
+
+export const readWatches = (list, now) => readAreas(list, now, (p) => ({
+  kind: p.type === 'TOR' ? 'tornado' : 'severe', color: p.type === 'TOR' ? '#ff6b6b' : '#6bb8ff', label: `${p.type === 'TOR' ? 'Tornado' : 'Severe thunderstorm'} watch ${p.number}`,
+}));
 
 /**
  * What the main frame shows next: radar, another map, some pictures, then radar again. Each flag says that kind can show.
@@ -100,12 +99,12 @@ export function nextStep(step, { radar, maps, pictures }, more = false) {
 export const nextMap = (last, maps) => maps[(maps.indexOf(last) + 1) % maps.length];
 
 /**
- * Maps that may take a turn by themselves. Storm maps wait until they are near, except today's outlook.
+ * Maps that may take a turn by themselves. Storm maps wait until they are near, except today's outlook and one whose list failed.
  * While it rains nearby, only the national radar and storm maps that are near interrupt the radar.
- * @param {{ id: string, storm: boolean, near: boolean }[]} ready maps with data
+ * @param {{ id: string, storm: boolean, near: boolean, failed?: boolean }[]} ready maps with data
  */
 export const turnTakers = (ready, raining) => ready
-  .filter((v) => v.id !== 'radar' && (v.id === 'national' || (raining ? v.storm && v.near : !v.storm || v.near || v.id === 'outlook')))
+  .filter((v) => v.id !== 'radar' && (v.id === 'national' || (raining ? v.storm && v.near : !v.storm || v.near || v.failed || v.id === 'outlook')))
   .map((v) => v.id);
 
 /** Where a point falls on the 256 pixel map tile that holds it. */
