@@ -1,10 +1,10 @@
 // Weather maps that take turns with the radar. Only one is loaded at a time, to stay smooth on a TV.
+import { IEM } from '../lib/iem.js';
 import { CENTER, PLACE, VIEWS as POSITIONS } from '../lib/place.js';
 import { readOutlook, readWatches, riskAt, shareColored, tileAt, tilesAround, turnTakers } from '../lib/views.js';
 import { sunTimes } from '../lib/sky.js';
 import { $, clock, dateParts, every, getJson, make, show, weekday } from './util.js';
 
-const IEM = 'https://mesonet.agron.iastate.edu';
 const SPC = 'https://www.spc.noaa.gov/products/outlook';
 const NDFD = 'https://mapservices.weather.noaa.gov/raster/rest/services/NDFD/NDFD_temp/MapServer';
 const RAINFALL = 'https://mapservices.weather.noaa.gov/raster/rest/services/obs/rfc_qpe/MapServer';

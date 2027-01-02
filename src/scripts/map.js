@@ -1,6 +1,7 @@
 import mapUrl from 'maplibre-gl/dist/maplibre-gl.mjs?url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { CLEAR_DRY_RADAR } from '../config/site.js';
+import { IEM } from '../lib/iem.js';
 import { VIEWS } from '../lib/place.js';
 import { boundsOf } from '../lib/logic.js';
 import { $, clock, every, getJson, screenScale, show } from './util.js';
@@ -12,6 +13,8 @@ const FRAME_MS = 700;
 const HOLD_FRAMES = 3; // pause on the newest frame
 const RADAR_MS = 5 * 60_000;
 const RADAR_LATE_MS = 15 * 60_000;
+const RADAR_TILES = { tileSize: 256, maxzoom: 9 };
+const TILES_WAIT_MS = 30_000; // a radar picture that is not there by now counts as failed
 const WATCH_MS = 10_000;
 const ANSWER_MS = 75_000; // how long the map supplier gets to answer before it is asked again
 const EMPTY_MAX_AGE_MS = 12 * 60_000; // the cleaned radar has to have been found empty this recently
@@ -71,6 +74,7 @@ function applyView() {
   const bounds = stormHolds && boundsOf(stormShape);
   if (bounds) map.fitBounds(bounds, { padding: 60, maxZoom: 9, animate: false });
   else map.jumpTo(wide ? VIEWS.national : view.region ? VIEWS.region : VIEWS.metro);
+  reportRadar();
 }
 
 /** Outline a warned area if it has a shape, and move to it while the warning holds the screen. */
@@ -86,6 +90,7 @@ export function pauseMap(value, why) {
   if (value) covers.add(why);
   else covers.delete(why);
   paused = covers.size > 0;
+  reportRadar();
   if (missedRadar && !away()) {
     missedRadar = false;
     updateRadar();
@@ -98,12 +103,59 @@ export const mapReady = () => ready;
 
 const radarTiles = (frame) => {
   const layer = frame === 'now' ? 'nexrad-n0q-900913' : `nexrad-n0q-900913-${frame}`;
-  return [`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/${layer}/{z}/{x}/{y}.png?t=${Math.floor(Date.now() / RADAR_MS)}`];
+  return [`${IEM}/cache/tile.py/1.0.0/${layer}/{z}/{x}/{y}.png?t=${Math.floor(Date.now() / RADAR_MS)}`];
 };
+
+const tiles = new Map(); // the last tile the map made for each radar frame and place, as `frame key`
+const askedFor = new WeakMap(); // when each of them was last asked for
+let answered = new WeakSet(); // tiles that arrived or failed since the radar was last asked for
+let radarAt; // the time of the newest radar: 0 when its source does not say, undefined until it was asked
+let pictureAt = 0; // the time of the radar on the map
+let waitingSince = 0;
+
+/** A radar tile was asked for, arrived or failed. */
+function noteTile({ sourceId, tile }, done) {
+  if (!tile || !sourceId?.startsWith('radar-')) return;
+  tiles.set(`${sourceId.slice(6)} ${tile.tileID.key}`, tile);
+  if (done) answered.add(tile);
+  else askedFor.set(tile, Date.now());
+  if (sourceId === 'radar-now') reportRadar();
+}
+
+/** The tiles that one radar frame needs to fill the map. Undefined for one that was never asked for. */
+const tilesOf = (frame) => map.coveringTiles({ ...RADAR_TILES, roundZoom: true }).map(({ key }) => tiles.get(`${frame} ${key}`));
+
+/** The map waits forever for a tile, and asks for 16 at most at once. So a source that hangs would stop every later update. */
+function giveUpOnTiles() {
+  for (const tile of tiles.values()) {
+    if (!answered.has(tile) && Date.now() - askedFor.get(tile) > TILES_WAIT_MS) tile.abortController?.abort(); // it then counts as failed
+  }
+}
+
+const isDrawn = (tile) => Boolean(tile?.hasData());
+
+/** Says how old the radar on the map is, but only when all of it is there: an empty map must not pass for a dry one. */
+function reportRadar() {
+  if (!ready || !map.style || !map.getSource('radar-now') || !currentView().radar) return;
+  const needed = clear ? [] : tilesOf('now'); // left out as specks, so there is nothing to wait for
+  const failed = needed.filter((tile) => tile?.state === 'errored').length;
+  const whole = needed.every(isDrawn);
+  if (whole || failed) waitingSince = 0;
+  else waitingSince ||= Date.now();
+
+  if (failed) show('radar-status', failed === needed.length ? 'Radar unavailable' : 'Radar incomplete', true);
+  else if (!whole && Date.now() - waitingSince > TILES_WAIT_MS) show('radar-status', 'Radar unavailable', true);
+  else if (!whole || radarAt === undefined) show('radar-status', 'Radar loading');
+  else {
+    if (needed.every((tile) => answered.has(tile))) pictureAt = radarAt; // until then the map still has the one before
+    const late = Date.now() - pictureAt > RADAR_LATE_MS;
+    show('radar-status', pictureAt ? `${late ? 'Radar delayed' : 'Radar'} ${clock(pictureAt)}` : 'Radar time unknown', late);
+  }
+}
 
 function startRadar(firstLabel) {
   for (const frame of FRAMES) {
-    map.addSource(`radar-${frame}`, { type: 'raster', tiles: radarTiles(frame), tileSize: 256, maxzoom: 9 });
+    map.addSource(`radar-${frame}`, { type: 'raster', tiles: radarTiles(frame), ...RADAR_TILES });
     map.addLayer({
       id: `radar-${frame}`,
       type: 'raster',
@@ -116,9 +168,12 @@ function startRadar(firstLabel) {
   const draw = (n, opacity) => map.setPaintProperty(`radar-${FRAMES[n]}`, 'raster-opacity', opacity);
   draw(LAST, 0.75);
   setInterval(() => {
+    giveUpOnTiles();
     if (paused || !currentView().radar) return;
+    reportRadar();
     const before = Math.min(step, LAST);
     step = isWide() ? LAST : (step + 1) % (LAST + HOLD_FRAMES);
+    while (step < LAST && !tilesOf(FRAMES[step]).every(isDrawn)) step += 1; // a frame with a hole would show rain that comes and goes
     const after = Math.min(step, LAST);
     if (before === after) return;
     draw(before, 0);
@@ -131,20 +186,24 @@ function startRadar(firstLabel) {
       missedRadar = true;
       return;
     }
-    if (!first) for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
+    if (!first) {
+      answered = new WeakSet();
+      for (const tile of tiles.values()) askedFor.set(tile, Date.now());
+      for (const frame of FRAMES) map.getSource(`radar-${frame}`).setTiles(radarTiles(frame));
+    }
     first = false;
     let fresh = false;
     try {
-      const info = await getJson('https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json');
+      const info = await getJson(`${IEM}/data/gis/images/4326/USCOMP/n0q_0.json`);
       const at = Date.parse(info?.meta?.valid);
       if (Number.isNaN(at)) throw new TypeError('radar time missing');
-      const late = Date.now() - at > RADAR_LATE_MS;
-      show('radar-status', `${late ? 'Radar delayed' : 'Radar'} ${clock(at)}`, late);
-      fresh = !late;
+      radarAt = at;
+      fresh = Date.now() - at <= RADAR_LATE_MS;
     } catch (err) {
       console.warn('radar time failed', err.message);
-      show('radar-status', 'Radar time unknown', true);
+      radarAt = 0;
     }
+    reportRadar();
     if (CLEAR_DRY_RADAR && fresh) return checkEmpty();
     emptyAt = 0; // a radar that is late or has no time cannot be called clear
     drawSpecks();
@@ -194,11 +253,14 @@ function makeMap() {
   }
   map = made;
   map.on('error', (e) => {
-    // A missing radar tile is normal: the loop skips it.
     console.warn('map error', e.sourceId ?? '', e.error?.message);
+    noteTile(e, true);
     if (!ready && map === made) mapFailed('Map unavailable');
   });
+  map.on('sourcedataloading', (e) => noteTile(e, false));
+  map.on('sourcedata', (e) => noteTile(e, true)); // also a tile that the source does not have
   map.on('webglcontextlost', () => {
+    tiles.clear(); // the map makes new ones after
     $('radar-status').hidden = false;
     show('radar-status', 'Map stopped, restarting', true);
   });

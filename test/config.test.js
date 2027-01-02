@@ -77,6 +77,9 @@ test('a new station is allowed to play without another edit', () => {
   assert.match(text, /connect-src [^;]*data\.rcc-acis\.org/);
   assert.match(text, /img-src [^;]*mapservices\.weather\.noaa\.gov/, 'rain and temperature maps load as images');
   assert.match(policy({ stations: [], server: true }), /media-src 'none';/);
+  // Radar and storm watches come from here. The old address sends them on, which a browser refuses.
+  for (const kind of ['img-src', 'connect-src']) assert.match(text, new RegExp(`${kind} [^;]*https://iem\\.weather\\.im[ ;]`));
+  assert.doesNotMatch(text, /mesonet\.agron/);
   assert.doesNotMatch(policy({ stations: [], server: true }), /rcc-acis/);
 });
 
