@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ACCENTS, BACKGROUNDS, COLORS } from '../src/config/colors.js';
 import * as site from '../src/config/site.js';
 import { findPlace } from '../src/lib/findplace.js';
+import { iemFile } from '../src/lib/iem.js';
 import { colorCss, policy } from '../src/lib/look.js';
 import { linkZip, readPlace, zipQuery } from '../src/lib/place.js';
 
@@ -69,6 +70,12 @@ test('hours and places make sense', () => {
   for (const zone of [...site.CITIES.map((c) => c.zone), site.HOME?.zone].filter(Boolean)) assert.doesNotThrow(() => new Intl.DateTimeFormat('en-US', { timeZone: zone }), zone);
   assert.ok(site.HOME === null || readPlace(JSON.stringify(site.HOME)), 'HOME is missing something. Its comment lists what it needs');
   assert.match(site.HOME_ZIP, /^(\d{5})?$/, 'HOME_ZIP is five digits, or empty');
+});
+
+test('radar times and storm watches are asked for anew every 5 minutes, not taken from an old copy', () => {
+  const at = Date.parse('2027-01-02T00:35:00Z');
+  assert.equal(iemFile('/a.json', at), iemFile('/a.json', at + 299_000));
+  assert.notEqual(iemFile('/a.json', at), iemFile('/a.json', at + 300_000));
 });
 
 test('a new station is allowed to play without another edit', () => {

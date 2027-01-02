@@ -1,5 +1,5 @@
 // Weather maps that take turns with the radar. Only one is loaded at a time, to stay smooth on a TV.
-import { IEM } from '../lib/iem.js';
+import { IEM, iemFile } from '../lib/iem.js';
 import { CENTER, PLACE, VIEWS as POSITIONS } from '../lib/place.js';
 import { readOutlook, readWatches, riskAt, shareColored, tileAt, tilesAround, turnTakers } from '../lib/views.js';
 import { sunTimes } from '../lib/sky.js';
@@ -125,7 +125,7 @@ const VIEWS = {
       drawKey(day ? [['#dfe5e8', 'Cloud']] : [['#8a8a8a', 'Clear or low cloud'], ['#00c83c', 'High, cold cloud']]);
       show('layer-note', '');
       try {
-        const info = await getJson(`${IEM}/data/gis/images/GOES/conus/channel${channel}/GOES-19_C${channel}.json`);
+        const info = await getJson(iemFile(`/data/gis/images/GOES/conus/channel${channel}/GOES-19_C${channel}.json`));
         const at = Date.parse(info?.meta?.valid);
         if (Number.isNaN(at)) throw new TypeError('satellite time missing');
         const late = Date.now() - at > SATELLITE_LATE_MS;
@@ -274,7 +274,7 @@ async function loadOutlook(id) {
 
 async function loadWatches() {
   try {
-    const [list, discussions] = await Promise.all([getJson(`${IEM}/json/spcwatch.py`), getJson(`${IEM}/api/1/nws/spc_mcd.geojson`)]);
+    const [list, discussions] = await Promise.all([getJson(iemFile('/json/spcwatch.py')), getJson(iemFile('/api/1/nws/spc_mcd.geojson'))]);
     watches = readWatches(list, discussions, Date.now());
   } catch (err) {
     console.warn('watches failed', err.message); // each one still drops off at its own end time
@@ -316,7 +316,7 @@ const CLEAN_LATE_MS = 15 * 60_000;
  * picture cannot pass for a new one: a time the source does not have is an error, not an empty tile.
  */
 export async function emptyRadar() {
-  const info = await getJson(`${IEM}/data/gis/images/4326/mrms/lcref.json`);
+  const info = await getJson(iemFile('/data/gis/images/4326/mrms/lcref.json'));
   const at = Date.parse(info?.meta?.end_valid);
   if (Number.isNaN(at)) throw new TypeError('cleaned radar time missing');
   if (Math.abs(Date.now() - at) > CLEAN_LATE_MS) throw new Error('cleaned radar delayed');

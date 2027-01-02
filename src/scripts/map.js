@@ -1,7 +1,7 @@
 import mapUrl from 'maplibre-gl/dist/maplibre-gl.mjs?url';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { CLEAR_DRY_RADAR } from '../config/site.js';
-import { IEM } from '../lib/iem.js';
+import { IEM, iemFile } from '../lib/iem.js';
 import { VIEWS } from '../lib/place.js';
 import { boundsOf } from '../lib/logic.js';
 import { $, clock, every, getJson, screenScale, show } from './util.js';
@@ -194,7 +194,7 @@ function startRadar(firstLabel) {
     first = false;
     let fresh = false;
     try {
-      const info = await getJson(`${IEM}/data/gis/images/4326/USCOMP/n0q_0.json`);
+      const info = await getJson(iemFile('/data/gis/images/4326/USCOMP/n0q_0.json'));
       const at = Date.parse(info?.meta?.valid);
       if (Number.isNaN(at)) throw new TypeError('radar time missing');
       radarAt = at;
