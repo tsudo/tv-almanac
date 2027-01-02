@@ -150,7 +150,7 @@ const tilesOf = (source, size = RADAR_TILES) => map.coveringTiles({ ...size, rou
 /** The map waits forever for a tile, and asks for 16 at most at once. So a source that hangs would stop every later update. */
 function giveUpOnTiles() {
   for (const tile of tiles.values()) {
-    if (!answered.has(tile) && Date.now() - askedFor.get(tile) > TILES_WAIT_MS) tile.abortController?.abort(); // it then counts as failed
+    if (Date.now() - askedFor.get(tile) > TILES_WAIT_MS) tile.abortController?.abort(); // it then counts as failed. Only an open request has one
   }
 }
 
